@@ -3,166 +3,147 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DataTracker Dashboard (12 Cột - Ẩn/Xóa Cột)</title>
+    <title>SumData Dashboard</title>
+    <!-- Tailwind CSS cho giao diện -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PapaParse để đọc CSV từ Google Sheets -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        .col-resize-handle {
+            position: absolute;
+            top: 0;
+            right: -3px;
+            width: 7px;
+            height: 100%;
+            cursor: col-resize;
+            user-select: none;
+            z-index: 20;
+        }
+        .col-resize-handle:hover,
+        .col-resize-handle.resizing {
+            background-color: rgba(37, 99, 235, 0.45);
+        }
+        th.col-cell, td.col-cell {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
 
-    <div class="max-w-7xl mx-auto p-6">
+    <div class="w-full max-w-none px-4 sm:px-6 lg:px-8 py-6">
         <!-- Header -->
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
-                <h1 class="text-2xl md:text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
-                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Kéo-thả, ẩn/xóa cột • Lọc &amp; sort</p>
+                <h1 class="text-2xl md:text-3xl font-bold text-slate-900">SumData Dashboard</h1>
+                <p class="text-slate-500 text-sm mt-1">Dữ liệu đồng bộ trực tiếp từ Google Sheets • Tab: <strong>SumData</strong></p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
                 <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
                     Đang tải dữ liệu...
                 </span>
                 <button onclick="toggleColumnManager()" class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg transition">
-                    Quản lý cột (<span id="visible-col-count">12</span>/12)
+                    Cột hiển thị (<span id="visible-col-count">0</span>/<span id="total-col-count">0</span>)
                 </button>
                 <button onclick="resetColumnLayout()" class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg transition">
                     Đặt lại cột
                 </button>
                 <button onclick="fetchSheetData()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow transition">
-                    Làm mới
+                    Làm mới dữ liệu
                 </button>
             </div>
         </header>
 
-        <!-- Panel Ẩn / Hiện / Khôi phục cột -->
+        <!-- Panel Ẩn / Hiện / Sắp xếp cột -->
         <div id="column-manager" class="hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
-                    <h3 class="text-sm font-semibold text-slate-800">Ẩn / Hiện / Xóa cột</h3>
-                    <p class="text-xs text-slate-500">Bỏ tick để ẩn cột (vẫn giữ dữ liệu để khôi phục); bấm <strong>Xóa</strong> để loại bỏ cột khỏi layout hiện tại.</p>
+                    <h3 class="text-sm font-semibold text-slate-800">Ẩn / Hiện &amp; Thứ tự cột</h3>
+                    <p class="text-xs text-slate-500">Đang ẩn mặc định: <em>Ngày tạo, hẹn xanh, khung xanh, hẹn đỏ, khung đỏ, ObjID</em>. Kéo-thả hoặc bấm ←/→ trên header để dời cột.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="showAllActiveColumns()" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700">
+                    <button onclick="showAllColumns()" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700">
                         Hiện tất cả
                     </button>
-                    <button onclick="restoreRemovedColumns()" class="px-2.5 py-1 text-xs bg-blue-50 hover:bg-blue-100 rounded-md text-blue-700 font-medium">
-                        Khôi phục cột đã xóa
+                    <button onclick="applyDefaultHiddenColumns()" class="px-2.5 py-1 text-xs bg-blue-50 hover:bg-blue-100 rounded-md text-blue-700 font-medium">
+                        Ẩn mặc định lại
                     </button>
                 </div>
             </div>
-            <div id="column-manager-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+            <div id="column-manager-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2"></div>
         </div>
 
-        <!-- KPI -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <!-- Thẻ thống kê (KPI Cards) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500">Số dòng hiển thị</p>
-                <h2 id="kpi-rows" class="text-2xl font-bold text-slate-900 mt-1">0</h2>
+                <p class="text-sm text-slate-500 font-medium">Tổng số dòng hiển thị</p>
+                <h2 id="total-rows" class="text-3xl font-bold text-slate-900 mt-1">0</h2>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500">Số AccountEmp duy nhất</p>
-                <h2 id="kpi-emp" class="text-2xl font-bold text-slate-900 mt-1">0</h2>
+                <p class="text-sm text-slate-500 font-medium">Hợp đồng NET mới (≤ 3 giờ)</p>
+                <h2 id="recent-3h-count" class="text-3xl font-bold text-blue-600 mt-1">0</h2>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500">Cập nhật lần cuối</p>
-                <h2 id="kpi-time" class="text-lg font-semibold text-slate-900 mt-2">--:--:--</h2>
+                <p class="text-sm text-slate-500 font-medium">Tổng số cột</p>
+                <h2 id="total-cols" class="text-3xl font-bold text-slate-900 mt-1">0</h2>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Cập nhật lần cuối</p>
+                <h2 id="last-updated" class="text-xl font-semibold text-slate-900 mt-2">--:--:--</h2>
             </div>
         </div>
 
-        <!-- Bộ lọc + Biểu đồ -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 space-y-4">
+        <!-- Hợp đồng NET mới tạo cách đây 3 giờ -->
+        <div class="bg-white rounded-xl shadow-sm border border-blue-100 overflow-hidden mb-6">
+            <div class="px-6 py-4 bg-blue-50/60 border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <label for="emp-search" class="block text-sm font-semibold text-slate-800 mb-1.5">
-                        Tìm kiếm nhanh theo AccountEmp
-                    </label>
-                    <input type="text" id="emp-search" list="emp-list" oninput="applyFiltersAndSort()"
-                           placeholder="VD: QBHTI.HUNGNT38..."
-                           class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
-                    <datalist id="emp-list"></datalist>
+                    <h3 class="text-base font-semibold text-slate-900">Hợp đồng NET mới tạo cách đây 3 giờ</h3>
+                    <p id="recent-3h-meta" class="text-xs text-slate-500 mt-0.5">Đang chờ dữ liệu thời gian tạo...</p>
                 </div>
-
-                <!-- Lọc AppointmentDateBlue -->
-                <div class="pt-2 border-t border-slate-100">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-xs font-semibold text-blue-700 uppercase tracking-wide">AppointmentDateBlue</span>
-                        <label class="inline-flex items-center gap-1 text-xs text-slate-600 cursor-pointer">
-                            <input type="checkbox" id="blue-include-empty" onchange="applyFiltersAndSort()" checked class="rounded border-slate-300">
-                            Giữ dòng trống
-                        </label>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label for="blue-from" class="block text-[11px] text-slate-500 mb-0.5">Từ ngày</label>
-                            <input type="date" id="blue-from" onchange="applyFiltersAndSort()"
-                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        </div>
-                        <div>
-                            <label for="blue-to" class="block text-[11px] text-slate-500 mb-0.5">Đến ngày</label>
-                            <input type="date" id="blue-to" onchange="applyFiltersAndSort()"
-                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Lọc AppointmentDateRed -->
-                <div class="pt-2 border-t border-slate-100">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-xs font-semibold text-rose-700 uppercase tracking-wide">AppointmentDateRed</span>
-                        <label class="inline-flex items-center gap-1 text-xs text-slate-600 cursor-pointer">
-                            <input type="checkbox" id="red-include-empty" onchange="applyFiltersAndSort()" checked class="rounded border-slate-300">
-                            Giữ dòng trống
-                        </label>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label for="red-from" class="block text-[11px] text-slate-500 mb-0.5">Từ ngày</label>
-                            <input type="date" id="red-from" onchange="applyFiltersAndSort()"
-                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-rose-500">
-                        </div>
-                        <div>
-                            <label for="red-to" class="block text-[11px] text-slate-500 mb-0.5">Đến ngày</label>
-                            <input type="date" id="red-to" onchange="applyFiltersAndSort()"
-                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-rose-500">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-between pt-1">
-                    <button onclick="clearAllFilters()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition">
-                        Xóa tất cả bộ lọc
-                    </button>
-                    <span id="active-filter-count" class="text-[11px] text-slate-500">0 bộ lọc cột</span>
-                </div>
-            </div>
-
-            <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <h3 class="text-sm font-semibold text-slate-800 mb-3">Top 10 AccountEmp theo số lượng bản ghi</h3>
-                <div class="relative h-72 w-full">
-                    <canvas id="empChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bộ lọc chọn theo từng cột -->
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 mb-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                <h3 class="text-sm font-semibold text-slate-800">Lọc theo từng cột</h3>
-                <button onclick="clearColumnFilters()" class="text-xs text-blue-600 hover:underline self-start sm:self-auto">
-                    Xóa lọc các cột
+                <button id="toggle-3h-filter-btn" onclick="toggleOnly3hFilter()"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition">
+                    Chỉ lọc bảng dưới theo 3 giờ (NET)
                 </button>
             </div>
-            <div id="column-filters" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+            <div class="overflow-x-auto max-h-[260px]">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 z-10">
+                        <tr>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Hợp đồng</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lịch</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Đã tạo cách đây</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Nhân sự / Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-3h-body" class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <!-- Bảng dữ liệu -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-            <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-100 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
-                <span>Kéo-thả đổi vị trí • <strong>←/→</strong> dời cột • <strong>Ẩn</strong> tạm giấu • <strong>×</strong> xóa cột khỏi bảng.</span>
-                <span id="layout-saved-hint" class="text-emerald-700 font-medium"></span>
+        <!-- Tìm kiếm nhanh -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 mb-6">
+            <h3 class="text-base font-semibold text-slate-800 mb-3">Tìm kiếm nhanh</h3>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <input type="text" id="search-input" oninput="applyFilterAndSort()" placeholder="Nhập từ khóa bất kỳ trong bảng..."
+                       class="flex-1 px-3.5 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="clearSearch()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition">
+                    Xóa tìm kiếm
+                </button>
             </div>
-            <div class="overflow-x-auto max-h-[540px]">
-                <table class="w-full text-left border-collapse">
-                    <thead id="table-head" class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider sticky top-0 z-10"></thead>
+        </div>
+
+        <!-- Bảng dữ liệu chi tiết -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-semibold text-slate-800">Dữ liệu chi tiết (Tab: SumData)</h3>
+                <span id="layout-hint" class="text-xs text-emerald-700 font-medium"></span>
+            </div>
+            <div class="overflow-x-auto max-h-[650px]">
+                <table id="data-table" class="w-full text-left border-collapse table-fixed">
+                    <thead id="table-head" class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider sticky top-0 z-10 shadow-sm"></thead>
                     <tbody id="table-body" class="divide-y divide-slate-100 text-sm text-slate-700"></tbody>
                 </table>
             </div>
@@ -170,89 +151,275 @@
     </div>
 
     <script>
+        // Cấu hình Google Sheet & Tab SumData
         const SHEET_ID = '1sRV26AVwaJe_eiTxXlZ9nacba3X-gKM92LEOkp3PHQk';
-        const SHEET_NAME = 'DataTracker';
+        const SHEET_NAME = 'SumData';
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
-        const LAYOUT_KEY = 'datatracker_column_layout_v2';
+        const LAYOUT_STORAGE_KEY = 'sumdata_column_layout_v3';
+        const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
-        const DEFAULT_COLUMNS = [
-            'BlockName',
-            'CreateDate',
-            'Contract',
-            'AppointmentDateBlue',
-            'TimeZoneBlue',
-            'AppointmentDateRed',
-            'TimeZoneRed',
-            'ExchangeTypeDesc',
-            'AccountEmp',
-            'AddressInstall',
-            'CreateBy',
-            'District'
-        ];
-
-        const SELECT_PREFERRED_COLS = new Set([
-            'BlockName',
-            'TimeZoneBlue',
-            'TimeZoneRed',
-            'ExchangeTypeDesc',
-            'CreateBy',
-            'District'
+        // Các cột ẩn mặc định (khớp linh hoạt theo tên chuẩn hóa)
+        const DEFAULT_HIDDEN_TARGETS = new Set([
+            'ngay tao',
+            'hen xanh',
+            'khung xanh',
+            'hen do',
+            'khung do',
+            'objid',
+            'obj id',
+            'createdate',
+            'appointmentdateblue',
+            'timezoneblue',
+            'appointmentdatered',
+            'timezonered'
         ]);
 
-        function loadLayout() {
-            const fallback = {
-                order: [...DEFAULT_COLUMNS],
-                hidden: [],
-                removed: []
-            };
-            try {
-                const raw = localStorage.getItem(LAYOUT_KEY);
-                if (!raw) return fallback;
-                const parsed = JSON.parse(raw);
-                const known = new Set(DEFAULT_COLUMNS);
-                const removed = Array.isArray(parsed.removed) ? parsed.removed.filter(c => known.has(c)) : [];
-                const removedSet = new Set(removed);
-                const rawOrder = Array.isArray(parsed.order) ? parsed.order.filter(c => known.has(c) && !removedSet.has(c)) : [];
-                const missing = DEFAULT_COLUMNS.filter(c => !rawOrder.includes(c) && !removedSet.has(c));
-                const order = [...rawOrder, ...missing];
-                const hidden = Array.isArray(parsed.hidden) ? parsed.hidden.filter(c => order.includes(c)) : [];
-                return { order, hidden, removed };
-            } catch {
-                return fallback;
-            }
-        }
+        const MIN_COL_WIDTH = 90;
+        const DEFAULT_COL_WIDTH = 180;
 
-        let layout = loadLayout();
-        let hiddenSet = new Set(layout.hidden);
-        let removedSet = new Set(layout.removed);
-        let columnsOrder = [...layout.order];
-
-        let draggedCol = null;
         let rawData = [];
-        let filteredCache = [];
-        let columnFilters = {};
-        let sortKey = 'AccountEmp';
+        let headers = [];
+        let columnOrder = [];
+        let hiddenCols = new Set();
+        let columnWidths = {};
+        let filteredData = [];
+        let only3hFilter = false;
+        let sortKey = '';
         let sortAsc = true;
-        let chartInstance = null;
+        let draggedCol = null;
+        let resizeState = null;
 
-        function getVisibleColumns() {
-            return columnsOrder.filter(c => !removedSet.has(c) && !hiddenSet.has(c));
+        function normalizeColName(name) {
+            return String(name || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim();
         }
 
-        function saveLayout(showHint = true) {
+        function isDefaultHidden(col) {
+            const norm = normalizeColName(col);
+            const compact = norm.replace(/\s+/g, '');
+            return DEFAULT_HIDDEN_TARGETS.has(norm) || DEFAULT_HIDDEN_TARGETS.has(compact);
+        }
+
+        function findColumnByCandidates(candidates) {
+            const normalizedMap = new Map(headers.map(h => [normalizeColName(h), h]));
+            for (const cand of candidates) {
+                const n = normalizeColName(cand);
+                if (normalizedMap.has(n)) return normalizedMap.get(n);
+            }
+            for (const h of headers) {
+                const nh = normalizeColName(h);
+                if (candidates.some(c => nh.includes(normalizeColName(c)))) return h;
+            }
+            return null;
+        }
+
+        function isNetTask(row, taskCol) {
+            if (!taskCol) return false;
+            const val = String(row[taskCol] || '').trim().toUpperCase();
+            return val === 'NET' || val.includes('NET');
+        }
+
+        function formatSchedule(row) {
+            const blueDateCol = findColumnByCandidates(['AppointmentDateBlue', 'Hẹn xanh', 'Hen xanh', 'HẹnTKXANH', 'HẸN NGÀY']);
+            const blueSlotCol = findColumnByCandidates(['TimeZoneBlue', 'Khung xanh', 'KhungTKXanh', 'HẸN GIỜ']);
+            const redDateCol = findColumnByCandidates(['AppointmentDateRed', 'Hẹn đỏ', 'Hen do', 'HẹnTKĐỎ']);
+            const redSlotCol = findColumnByCandidates(['TimeZoneRed', 'Khung đỏ', 'KhungTKĐỎ']);
+            const scheduleCol = !blueDateCol && !redDateCol
+                ? findColumnByCandidates(['Lịch', 'Lich', 'Lịch hẹn', 'Lich hen'])
+                : null;
+
+            const parts = [];
+            if (scheduleCol && row[scheduleCol]) {
+                parts.push(String(row[scheduleCol]).trim());
+            }
+            const blueDate = blueDateCol ? String(row[blueDateCol] || '').trim() : '';
+            const blueSlot = blueSlotCol ? String(row[blueSlotCol] || '').trim() : '';
+            if (blueDate || blueSlot) {
+                parts.push(`Xanh: ${[blueDate, blueSlot].filter(Boolean).join(' ')}`);
+            }
+            const redDate = redDateCol ? String(row[redDateCol] || '').trim() : '';
+            const redSlot = redSlotCol ? String(row[redSlotCol] || '').trim() : '';
+            if (redDate || redSlot) {
+                parts.push(`Đỏ: ${[redDate, redSlot].filter(Boolean).join(' ')}`);
+            }
+            return parts.join(' • ') || '—';
+        }
+
+        function parseDateTimeMs(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            if (!s) return null;
+
+            const dmyTime = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            if (dmyTime) {
+                const p1 = parseInt(dmyTime[1], 10);
+                const p2 = parseInt(dmyTime[2], 10);
+                const year = parseInt(dmyTime[3], 10);
+                const hour = parseInt(dmyTime[4], 10);
+                const min = parseInt(dmyTime[5], 10);
+                const sec = parseInt(dmyTime[6] || '0', 10);
+                let month = p1;
+                let day = p2;
+                if (p1 > 12 && p2 <= 12) {
+                    day = p1;
+                    month = p2;
+                }
+                const dt = new Date(year, month - 1, day, hour, min, sec);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const ymdTime = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (ymdTime) {
+                const dt = new Date(
+                    parseInt(ymdTime[1], 10),
+                    parseInt(ymdTime[2], 10) - 1,
+                    parseInt(ymdTime[3], 10),
+                    parseInt(ymdTime[4], 10),
+                    parseInt(ymdTime[5], 10),
+                    parseInt(ymdTime[6] || '0', 10)
+                );
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const dt = new Date(s);
+            return isNaN(dt.getTime()) ? null : dt.getTime();
+        }
+
+        function isCreatedWithin3Hours(row, createCol) {
+            if (!createCol) return false;
+            const ts = parseDateTimeMs(row[createCol]);
+            if (ts === null) return false;
+            const diff = Date.now() - ts;
+            return diff >= -5 * 60 * 1000 && diff <= THREE_HOURS_MS;
+        }
+
+        function formatElapsed(ts) {
+            const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+            const mins = Math.floor(diffSec / 60);
+            const hrs = Math.floor(mins / 60);
+            const remMins = mins % 60;
+            if (hrs > 0) return `${hrs} giờ ${remMins} phút trước`;
+            if (mins > 0) return `${mins} phút trước`;
+            return 'Vừa xong';
+        }
+
+        function renderRecent3hSection() {
+            const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
+            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
+            const contractCol = findColumnByCandidates(['Contract', 'Số HĐ', 'Hợp đồng']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'BlockName', 'District']);
+
+            const tbody = document.getElementById('recent-3h-body');
+            const meta = document.getElementById('recent-3h-meta');
+
+            if (!createCol) {
+                document.getElementById('recent-3h-count').textContent = '0';
+                meta.textContent = 'Không tìm thấy cột thời gian tạo trong tab SumData.';
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">Không có cột thời gian tạo</td></tr>`;
+                return;
+            }
+
+            const recentRows = rawData
+                .map(row => ({ row, ts: parseDateTimeMs(row[createCol]) }))
+                .filter(item => item.ts !== null && isCreatedWithin3Hours(item.row, createCol) && isNetTask(item.row, taskCol))
+                .sort((a, b) => b.ts - a.ts);
+
+            document.getElementById('recent-3h-count').textContent = recentRows.length;
+            meta.textContent = `Tác vụ: NET (${taskCol || 'không rõ cột'}) • Tìm thấy ${recentRows.length} hợp đồng`;
+
+            if (!recentRows.length) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">Không có hợp đồng NET nào được tạo trong 3 giờ gần nhất</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = recentRows.map(({ row, ts }) => {
+                const contract = contractCol ? (row[contractCol] || '—') : '—';
+                const schedule = formatSchedule(row);
+                const extra = empCol ? (row[empCol] || '') : '';
+                return `
+                    <tr class="hover:bg-blue-50/40 transition">
+                        <td class="px-4 py-2.5 font-semibold text-blue-700 whitespace-nowrap">${escapeHtml(contract)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(schedule)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">${escapeHtml(formatElapsed(ts))}</span>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(extra)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function toggleOnly3hFilter() {
+            only3hFilter = !only3hFilter;
+            const btn = document.getElementById('toggle-3h-filter-btn');
+            if (only3hFilter) {
+                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-600 bg-blue-600 text-white hover:bg-blue-700 transition';
+                btn.textContent = 'Đang lọc 3 giờ NET (Bấm để bỏ)';
+            } else {
+                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
+                btn.textContent = 'Chỉ lọc bảng dưới theo 3 giờ (NET)';
+            }
+            applyFilterAndSort();
+        }
+
+        function showHint(msg) {
+            const el = document.getElementById('layout-hint');
+            if (!el) return;
+            el.textContent = msg;
+            clearTimeout(showHint._timer);
+            showHint._timer = setTimeout(() => { el.textContent = ''; }, 1800);
+        }
+
+        function loadLayoutForHeaders(currentHeaders) {
+            const defaultHidden = new Set(currentHeaders.filter(isDefaultHidden));
             try {
-                const payload = {
-                    order: [...columnsOrder],
-                    hidden: [...hiddenSet],
-                    removed: [...removedSet]
-                };
-                localStorage.setItem(LAYOUT_KEY, JSON.stringify(payload));
-                if (showHint) {
-                    const hint = document.getElementById('layout-saved-hint');
-                    hint.textContent = 'Đã lưu cấu hình cột';
-                    setTimeout(() => { hint.textContent = ''; }, 1800);
+                const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    const savedOrder = Array.isArray(parsed.order) ? parsed.order.filter(h => currentHeaders.includes(h)) : [];
+                    const missing = currentHeaders.filter(h => !savedOrder.includes(h));
+                    columnOrder = [...savedOrder, ...missing];
+
+                    if (Array.isArray(parsed.hidden)) {
+                        hiddenCols = new Set(parsed.hidden.filter(h => currentHeaders.includes(h)));
+                    } else {
+                        hiddenCols = defaultHidden;
+                    }
+
+                    columnWidths = (parsed.widths && typeof parsed.widths === 'object') ? parsed.widths : {};
+                    return;
                 }
             } catch {}
+
+            columnOrder = [...currentHeaders];
+            hiddenCols = defaultHidden;
+            columnWidths = {};
+        }
+
+        function saveLayout(msg = 'Đã lưu cấu hình cột') {
+            try {
+                localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify({
+                    order: columnOrder,
+                    hidden: [...hiddenCols],
+                    widths: columnWidths
+                }));
+                showHint(msg);
+            } catch {}
+        }
+
+        function getVisibleHeaders() {
+            return columnOrder.filter(h => !hiddenCols.has(h));
+        }
+
+        function getColWidth(col) {
+            const w = Number(columnWidths[col]);
+            return Number.isFinite(w) && w >= MIN_COL_WIDTH ? w : DEFAULT_COL_WIDTH;
         }
 
         function toggleColumnManager() {
@@ -260,408 +427,223 @@
         }
 
         function renderColumnManager() {
-            const visibleCols = getVisibleColumns();
-            document.getElementById('visible-col-count').textContent = visibleCols.length;
+            const visible = getVisibleHeaders();
+            document.getElementById('visible-col-count').textContent = visible.length;
+            document.getElementById('total-col-count').textContent = columnOrder.length;
 
             const container = document.getElementById('column-manager-list');
-            container.innerHTML = DEFAULT_COLUMNS.map(col => {
-                const isRemoved = removedSet.has(col);
-                const isHidden = hiddenSet.has(col);
-                if (isRemoved) {
-                    return `
-                        <div class="flex items-center justify-between px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
-                            <span class="line-through truncate">${col}</span>
-                            <button onclick="restoreColumn('${col}')" class="ml-2 text-blue-600 hover:underline font-medium shrink-0">Khôi phục</button>
-                        </div>
-                    `;
-                }
+            container.innerHTML = columnOrder.map(col => {
+                const isShown = !hiddenCols.has(col);
                 return `
-                    <div class="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs">
-                        <label class="flex items-center gap-2 cursor-pointer truncate">
-                            <input type="checkbox" ${isHidden ? '' : 'checked'} onchange="toggleHideColumn('${col}', this.checked)" class="rounded border-slate-300">
-                            <span class="${isHidden ? 'text-slate-400' : 'text-slate-700 font-medium'} truncate">${col}</span>
-                        </label>
-                        <button onclick="removeColumn('${col}')" title="Xóa cột khỏi bảng"
-                                class="ml-2 px-1.5 py-0.5 rounded text-rose-600 hover:bg-rose-50 font-semibold shrink-0">×</button>
-                    </div>
+                    <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer hover:bg-slate-50">
+                        <input type="checkbox" ${isShown ? 'checked' : ''} onchange="toggleColumn('${escapeJs(col)}', this.checked)" class="rounded border-slate-300">
+                        <span class="${isShown ? 'text-slate-700 font-medium' : 'text-slate-400 line-through'} truncate">${escapeHtml(col)}</span>
+                    </label>
                 `;
             }).join('');
         }
 
-        function toggleHideColumn(col, isVisible) {
-            if (isVisible) hiddenSet.delete(col);
-            else hiddenSet.add(col);
-            saveLayout(true);
-            syncColumnViews();
+        function toggleColumn(col, isShown) {
+            if (isShown) hiddenCols.delete(col);
+            else hiddenCols.add(col);
+            if (sortKey === col && !isShown) sortKey = '';
+            saveLayout();
+            renderColumnManager();
+            renderHeader();
+            renderBody();
         }
 
-        function removeColumn(col) {
-            removedSet.add(col);
-            hiddenSet.delete(col);
-            columnsOrder = columnsOrder.filter(c => c !== col);
-            delete columnFilters[col];
-            if (sortKey === col) sortKey = getVisibleColumns()[0] || null;
-            saveLayout(true);
-            syncColumnViews();
+        function showAllColumns() {
+            hiddenCols.clear();
+            saveLayout();
+            renderColumnManager();
+            renderHeader();
+            renderBody();
         }
 
-        function restoreColumn(col) {
-            removedSet.delete(col);
-            hiddenSet.delete(col);
-            if (!columnsOrder.includes(col)) columnsOrder.push(col);
-            saveLayout(true);
-            syncColumnViews();
-        }
-
-        function showAllActiveColumns() {
-            hiddenSet.clear();
-            saveLayout(true);
-            syncColumnViews();
-        }
-
-        function restoreRemovedColumns() {
-            removedSet.clear();
-            hiddenSet.clear();
-            columnsOrder = [...DEFAULT_COLUMNS];
-            saveLayout(true);
-            syncColumnViews();
+        function applyDefaultHiddenColumns() {
+            hiddenCols = new Set(columnOrder.filter(isDefaultHidden));
+            if (sortKey && hiddenCols.has(sortKey)) sortKey = '';
+            saveLayout();
+            renderColumnManager();
+            renderHeader();
+            renderBody();
         }
 
         function resetColumnLayout() {
-            removedSet.clear();
-            hiddenSet.clear();
-            columnsOrder = [...DEFAULT_COLUMNS];
-            saveLayout(true);
-            syncColumnViews();
-        }
-
-        function syncColumnViews() {
+            columnOrder = [...headers];
+            hiddenCols = new Set(headers.filter(isDefaultHidden));
+            columnWidths = {};
+            if (sortKey && hiddenCols.has(sortKey)) sortKey = '';
+            saveLayout('Đã đặt lại thứ tự & kích thước cột');
             renderColumnManager();
-            initColumnFiltersUI();
-            populateColumnFilterOptions(rawData);
             renderHeader();
-            renderBody(filteredCache);
+            renderBody();
         }
 
         function moveColumn(col, delta) {
-            const visible = getVisibleColumns();
+            const visible = getVisibleHeaders();
             const idx = visible.indexOf(col);
             const target = idx + delta;
             if (idx < 0 || target < 0 || target >= visible.length) return;
             const neighbor = visible[target];
 
-            const next = [...columnsOrder];
+            const next = [...columnOrder];
             const fromPos = next.indexOf(col);
             next.splice(fromPos, 1);
             const toPos = next.indexOf(neighbor);
             next.splice(delta > 0 ? toPos + 1 : toPos, 0, col);
-            columnsOrder = next;
-            saveLayout(true);
-            syncColumnViews();
-        }
-
-        function initColumnFiltersUI() {
-            const visibleCols = getVisibleColumns();
-            const container = document.getElementById('column-filters');
-            container.innerHTML = visibleCols.map(col => {
-                const currentVal = columnFilters[col] || '';
-                if (SELECT_PREFERRED_COLS.has(col)) {
-                    return `
-                        <div>
-                            <label for="filter-${col}" class="block text-[11px] font-medium text-slate-600 mb-1">${col}</label>
-                            <select id="filter-${col}" onchange="onColumnFilterChange('${col}', this.value)"
-                                    class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="">Tất cả</option>
-                            </select>
-                        </div>
-                    `;
-                }
-                return `
-                    <div>
-                        <label for="filter-${col}" class="block text-[11px] font-medium text-slate-600 mb-1">${col}</label>
-                        <input type="text" id="filter-${col}" list="datalist-${col}" value="${escapeHtml(currentVal)}"
-                               oninput="onColumnFilterChange('${col}', this.value)"
-                               placeholder="Lọc ${col}..."
-                               class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <datalist id="datalist-${col}"></datalist>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function populateColumnFilterOptions(data) {
-            getVisibleColumns().forEach(col => {
-                const uniqueVals = [...new Set(data.map(r => r[col]).filter(Boolean))]
-                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }));
-                const currentVal = columnFilters[col] || '';
-
-                if (SELECT_PREFERRED_COLS.has(col)) {
-                    const sel = document.getElementById(`filter-${col}`);
-                    if (!sel) return;
-                    const options = ['<option value="">Tất cả</option>']
-                        .concat(uniqueVals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`));
-                    if (currentVal && !uniqueVals.includes(currentVal)) {
-                        options.push(`<option value="${escapeHtml(currentVal)}">${escapeHtml(currentVal)}</option>`);
-                    }
-                    sel.innerHTML = options.join('');
-                    sel.value = currentVal;
-                } else {
-                    const dl = document.getElementById(`datalist-${col}`);
-                    if (dl) {
-                        dl.innerHTML = uniqueVals.slice(0, 200).map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
-                    }
-                }
-            });
-        }
-
-        function onColumnFilterChange(col, value) {
-            const trimmed = String(value || '').trim();
-            if (trimmed) {
-                columnFilters[col] = trimmed;
-            } else {
-                delete columnFilters[col];
-            }
-            if (col === 'AccountEmp') {
-                document.getElementById('emp-search').value = trimmed;
-            }
-            applyFiltersAndSort();
+            columnOrder = next;
+            saveLayout('Đã di chuyển cột');
+            renderColumnManager();
+            renderHeader();
+            renderBody();
         }
 
         function fetchSheetData() {
-            const badge = document.getElementById('status-badge');
-            badge.textContent = 'Đang tải dữ liệu...';
-            badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
+            const statusBadge = document.getElementById('status-badge');
+            statusBadge.textContent = 'Đang tải dữ liệu...';
+            statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
 
             Papa.parse(CSV_URL, {
                 download: true,
                 header: true,
                 skipEmptyLines: true,
                 complete: function(results) {
-                    rawData = (results.data || []).map(row => {
-                        const obj = {};
-                        DEFAULT_COLUMNS.forEach(col => {
-                            obj[col] = row[col] !== undefined ? String(row[col]).trim() : '';
-                        });
-                        return obj;
-                    });
+                    rawData = results.data || [];
+                    headers = (results.meta.fields || []).filter(Boolean);
 
-                    populateEmpDatalist(rawData);
-                    populateColumnFilterOptions(rawData);
-                    document.getElementById('kpi-time').textContent = new Date().toLocaleTimeString('vi-VN');
-                    applyFiltersAndSort();
+                    if (!rawData.length || !headers.length) {
+                        statusBadge.textContent = 'Không có dữ liệu hoặc chưa mở quyền xem';
+                        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
+                        return;
+                    }
 
-                    badge.textContent = 'Đã kết nối';
-                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
+                    loadLayoutForHeaders(headers);
+                    document.getElementById('total-cols').textContent = headers.length;
+                    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('vi-VN');
+
+                    renderColumnManager();
+                    renderRecent3hSection();
+                    applyFilterAndSort();
+
+                    statusBadge.textContent = 'Đã kết nối thành công';
+                    statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
                 },
-                error: function() {
-                    badge.textContent = 'Lỗi tải dữ liệu (kiểm tra quyền xem)';
-                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
+                error: function(err) {
+                    console.error('Lỗi tải Google Sheet:', err);
+                    statusBadge.textContent = 'Lỗi kết nối (Kiểm tra quyền chia sẻ)';
+                    statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
                 }
             });
         }
 
-        function populateEmpDatalist(data) {
-            const uniqueEmps = [...new Set(data.map(r => r.AccountEmp).filter(Boolean))].sort();
-            const dl = document.getElementById('emp-list');
-            dl.innerHTML = uniqueEmps.map(emp => `<option value="${escapeHtml(emp)}"></option>`).join('');
+        function parseNumber(val) {
+            if (val === undefined || val === null) return null;
+            const cleaned = String(val).replace(/,/g, '').replace(/\s+/g, '');
+            if (cleaned === '') return null;
+            const num = Number(cleaned);
+            return isNaN(num) ? null : num;
         }
 
-        function parseDateToDayStart(val) {
-            if (!val) return null;
-            const s = String(val).trim();
-
-            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+.*)?$/);
-            if (dmy) {
-                const p1 = parseInt(dmy[1], 10);
-                const p2 = parseInt(dmy[2], 10);
-                const year = parseInt(dmy[3], 10);
-                let month = p1;
-                let day = p2;
-                if (p1 > 12 && p2 <= 12) {
-                    day = p1;
-                    month = p2;
-                }
-                const dt = new Date(year, month - 1, day);
-                return isNaN(dt.getTime()) ? null : dt.getTime();
-            }
-
-            const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
-            if (ymd) {
-                const dt = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
-                return isNaN(dt.getTime()) ? null : dt.getTime();
-            }
-
-            const fallback = new Date(s);
-            if (isNaN(fallback.getTime())) return null;
-            return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate()).getTime();
-        }
-
-        function inputDateToDayStart(inputVal) {
-            if (!inputVal) return null;
-            const [y, m, d] = inputVal.split('-').map(Number);
-            if (!y || !m || !d) return null;
-            return new Date(y, m - 1, d).getTime();
-        }
-
-        function matchDateRange(rawVal, fromInput, toInput, includeEmpty) {
-            const fromTs = inputDateToDayStart(fromInput);
-            const toTs = inputDateToDayStart(toInput);
-
-            if (fromTs === null && toTs === null) return true;
-
-            const rowTs = parseDateToDayStart(rawVal);
-            if (rowTs === null) return includeEmpty;
-
-            if (fromTs !== null && rowTs < fromTs) return false;
-            if (toTs !== null && rowTs > toTs) return false;
-            return true;
-        }
-
-        function clearColumnFilters() {
-            columnFilters = {};
-            document.getElementById('emp-search').value = '';
-            DEFAULT_COLUMNS.forEach(col => {
-                const el = document.getElementById(`filter-${col}`);
-                if (el) el.value = '';
-            });
-            applyFiltersAndSort();
-        }
-
-        function clearAllFilters() {
-            document.getElementById('blue-from').value = '';
-            document.getElementById('blue-to').value = '';
-            document.getElementById('red-from').value = '';
-            document.getElementById('red-to').value = '';
-            document.getElementById('blue-include-empty').checked = true;
-            document.getElementById('red-include-empty').checked = true;
-            clearColumnFilters();
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            applyFilterAndSort();
         }
 
         function toggleSort(col) {
+            if (resizeState) return;
             if (sortKey === col) {
                 sortAsc = !sortAsc;
             } else {
                 sortKey = col;
                 sortAsc = true;
             }
-            applyFiltersAndSort();
+            applyFilterAndSort();
         }
 
-        function applyFiltersAndSort() {
-            const empQuick = (document.getElementById('emp-search').value || '').trim().toLowerCase();
-            if (empQuick) {
-                columnFilters.AccountEmp = document.getElementById('emp-search').value.trim();
-            } else if (!document.getElementById('filter-AccountEmp')?.value?.trim()) {
-                delete columnFilters.AccountEmp;
-            }
+        function applyFilterAndSort() {
+            const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+            const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
+            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
 
-            const blueFrom = document.getElementById('blue-from').value;
-            const blueTo = document.getElementById('blue-to').value;
-            const blueEmpty = document.getElementById('blue-include-empty').checked;
-
-            const redFrom = document.getElementById('red-from').value;
-            const redTo = document.getElementById('red-to').value;
-            const redEmpty = document.getElementById('red-include-empty').checked;
-
-            const activeCols = Object.entries(columnFilters)
-                .filter(([col, v]) => !removedSet.has(col) && String(v).trim() !== '');
-            document.getElementById('active-filter-count').textContent = `${activeCols.length} bộ lọc cột`;
-
-            let filtered = rawData.filter(row => {
-                for (const [col, filterVal] of activeCols) {
-                    const cell = String(row[col] || '');
-                    const needle = String(filterVal).trim().toLowerCase();
-                    if (SELECT_PREFERRED_COLS.has(col)) {
-                        if (cell.toLowerCase() !== needle) return false;
-                    } else {
-                        if (!cell.toLowerCase().includes(needle)) return false;
-                    }
-                }
-                if (!matchDateRange(row.AppointmentDateBlue, blueFrom, blueTo, blueEmpty)) {
-                    return false;
-                }
-                if (!matchDateRange(row.AppointmentDateRed, redFrom, redTo, redEmpty)) {
-                    return false;
-                }
-                return true;
+            filteredData = rawData.filter(row => {
+                if (only3hFilter && !(isCreatedWithin3Hours(row, createCol) && isNetTask(row, taskCol))) return false;
+                if (!query) return true;
+                return headers.some(h => String(row[h] || '').toLowerCase().includes(query));
             });
 
-            if (sortKey && !removedSet.has(sortKey)) {
-                filtered.sort((a, b) => {
-                    const va = a[sortKey] || '';
-                    const vb = b[sortKey] || '';
-
-                    if (['CreateDate', 'AppointmentDateBlue', 'AppointmentDateRed'].includes(sortKey)) {
-                        const da = parseDateToDayStart(va);
-                        const db = parseDateToDayStart(vb);
-                        if (da !== null && db !== null && da !== db) {
-                            return sortAsc ? da - db : db - da;
-                        }
+            if (sortKey && !hiddenCols.has(sortKey)) {
+                filteredData.sort((a, b) => {
+                    const na = parseNumber(a[sortKey]);
+                    const nb = parseNumber(b[sortKey]);
+                    if (na !== null && nb !== null) {
+                        return sortAsc ? na - nb : nb - na;
                     }
-
-                    const cmp = va.localeCompare(vb, 'vi', { numeric: true, sensitivity: 'base' });
+                    const sa = String(a[sortKey] || '');
+                    const sb = String(b[sortKey] || '');
+                    const cmp = sa.localeCompare(sb, 'vi', { numeric: true, sensitivity: 'base' });
                     return sortAsc ? cmp : -cmp;
                 });
             }
 
-            filteredCache = filtered;
-            updateKPIs(filtered);
-            renderColumnManager();
+            document.getElementById('total-rows').textContent = filteredData.length;
             renderHeader();
-            renderBody(filtered);
-            renderEmpChart(filtered);
-        }
-
-        function updateKPIs(data) {
-            document.getElementById('kpi-rows').textContent = data.length;
-            const uniqueEmp = new Set(data.map(r => r.AccountEmp).filter(Boolean));
-            document.getElementById('kpi-emp').textContent = uniqueEmp.size;
+            renderBody();
         }
 
         function renderHeader() {
-            const visibleCols = getVisibleColumns();
+            const visibleHeaders = getVisibleHeaders();
+            const table = document.getElementById('data-table');
+            const totalWidth = visibleHeaders.reduce((sum, col) => sum + getColWidth(col), 0);
+            table.style.width = visibleHeaders.length ? `${Math.max(totalWidth, 600)}px` : '100%';
+
             const thead = document.getElementById('table-head');
-            thead.innerHTML = `<tr>${visibleCols.map((col, idx) => {
+            thead.innerHTML = `<tr>${visibleHeaders.map((col, idx) => {
                 const isSorted = sortKey === col;
                 const arrow = isSorted ? (sortAsc ? ' ▲' : ' ▼') : ' ⇅';
-                const hasFilter = Boolean(columnFilters[col]);
+                const width = getColWidth(col);
                 const canLeft = idx > 0;
-                const canRight = idx < visibleCols.length - 1;
+                const canRight = idx < visibleHeaders.length - 1;
                 return `
-                    <th draggable="true"
-                        data-col="${col}"
-                        ondragstart="onColDragStart(event, '${col}')"
+                    <th data-col="${escapeHtml(col)}"
+                        style="width:${width}px; min-width:${MIN_COL_WIDTH}px;"
+                        draggable="true"
+                        ondragstart="onColDragStart(event, '${escapeJs(col)}')"
                         ondragover="onColDragOver(event)"
                         ondragleave="onColDragLeave(event)"
-                        ondrop="onColDrop(event, '${col}')"
+                        ondrop="onColDrop(event, '${escapeJs(col)}')"
                         ondragend="onColDragEnd()"
-                        class="px-3.5 py-2.5 font-semibold whitespace-nowrap select-none hover:bg-slate-200 transition ${hasFilter ? 'bg-blue-50 text-blue-900' : ''}">
-                        <div class="flex items-center justify-between gap-2">
-                            <span onclick="toggleSort('${col}')" class="cursor-pointer flex items-center gap-1">
-                                <span>${col}</span>
-                                <span class="text-slate-400 text-[10px]">${arrow}</span>
+                        class="col-cell relative px-3.5 py-2.5 font-semibold select-none hover:bg-slate-200 transition">
+                        <div class="flex items-center justify-between gap-2 pr-2">
+                            <span onclick="toggleSort('${escapeJs(col)}')" class="cursor-pointer truncate flex items-center gap-1" title="${escapeHtml(col)}">
+                                <span class="truncate">${escapeHtml(col)}</span>
+                                <span class="text-slate-400 text-[10px] shrink-0">${arrow}</span>
                             </span>
-                            <span class="inline-flex items-center gap-0.5 text-[10px]">
-                                <button type="button" onclick="event.stopPropagation(); moveColumn('${col}', -1)" ${canLeft ? '' : 'disabled'}
+                            <span class="inline-flex items-center gap-0.5 text-[10px] shrink-0">
+                                <button type="button" onclick="event.stopPropagation(); moveColumn('${escapeJs(col)}', -1)" ${canLeft ? '' : 'disabled'}
                                         title="Chuyển sang trái"
-                                        class="px-1 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">←</button>
-                                <button type="button" onclick="event.stopPropagation(); moveColumn('${col}', 1)" ${canRight ? '' : 'disabled'}
+                                        class="px-1 py-0.5 rounded bg-white/85 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">←</button>
+                                <button type="button" onclick="event.stopPropagation(); moveColumn('${escapeJs(col)}', 1)" ${canRight ? '' : 'disabled'}
                                         title="Chuyển sang phải"
-                                        class="px-1 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">→</button>
-                                <button type="button" onclick="event.stopPropagation(); toggleHideColumn('${col}', false)"
-                                        title="Ẩn cột"
-                                        class="px-1.5 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 hover:bg-amber-50 hover:text-amber-800">Ẩn</button>
-                                <button type="button" onclick="event.stopPropagation(); removeColumn('${col}')"
-                                        title="Xóa cột khỏi bảng"
-                                        class="px-1.5 py-0.5 rounded bg-white/80 border border-slate-300 text-rose-600 hover:bg-rose-50 font-semibold">×</button>
+                                        class="px-1 py-0.5 rounded bg-white/85 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">→</button>
                             </span>
                         </div>
+                        <div class="col-resize-handle"
+                             draggable="false"
+                             onmousedown="startColResize(event, '${escapeJs(col)}')"
+                             onclick="event.stopPropagation()"
+                             title="Kéo để co giãn độ rộng cột"></div>
                     </th>
                 `;
             }).join('')}</tr>`;
         }
 
         function onColDragStart(e, col) {
+            if (resizeState) {
+                e.preventDefault();
+                return;
+            }
             draggedCol = col;
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', col);
@@ -669,6 +651,7 @@
         }
 
         function onColDragOver(e) {
+            if (resizeState) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
             e.currentTarget.classList.add('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
@@ -679,17 +662,20 @@
         }
 
         function onColDrop(e, targetCol) {
+            if (resizeState) return;
             e.preventDefault();
             e.currentTarget.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
             const sourceCol = draggedCol || e.dataTransfer.getData('text/plain');
             if (!sourceCol || sourceCol === targetCol) return;
 
-            const next = columnsOrder.filter(c => c !== sourceCol);
+            const next = columnOrder.filter(c => c !== sourceCol);
             const targetIdx = next.indexOf(targetCol);
             next.splice(targetIdx, 0, sourceCol);
-            columnsOrder = next;
-            saveLayout(true);
-            syncColumnViews();
+            columnOrder = next;
+            saveLayout('Đã di chuyển cột');
+            renderColumnManager();
+            renderHeader();
+            renderBody();
         }
 
         function onColDragEnd() {
@@ -699,57 +685,72 @@
             });
         }
 
-        function renderBody(data) {
-            const visibleCols = getVisibleColumns();
-            const tbody = document.getElementById('table-body');
-            if (!visibleCols.length) {
-                tbody.innerHTML = `<tr><td class="px-6 py-8 text-center text-slate-400">Không có cột nào đang hiển thị. Bấm <strong>Quản lý cột</strong> hoặc <strong>Đặt lại cột</strong>.</td></tr>`;
-                return;
-            }
-            if (!data.length) {
-                tbody.innerHTML = `<tr><td colspan="${visibleCols.length}" class="px-6 py-8 text-center text-slate-400">Không có dữ liệu phù hợp</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = data.map(row => `
-                <tr class="hover:bg-slate-50">
-                    ${visibleCols.map(col => `<td class="px-3.5 py-2.5 whitespace-nowrap">${escapeHtml(row[col])}</td>`).join('')}
-                </tr>
-            `).join('');
+        function startColResize(e, col) {
+            e.preventDefault();
+            e.stopPropagation();
+            const th = e.currentTarget.parentElement;
+            const startWidth = th ? th.getBoundingClientRect().width : getColWidth(col);
+            resizeState = {
+                col,
+                startX: e.clientX,
+                startWidth,
+                handle: e.currentTarget
+            };
+            e.currentTarget.classList.add('resizing');
+            document.body.classList.add('cursor-col-resize', 'select-none');
         }
 
-        function renderEmpChart(data) {
-            const ctx = document.getElementById('empChart').getContext('2d');
-            if (chartInstance) chartInstance.destroy();
+        document.addEventListener('mousemove', (e) => {
+            if (!resizeState) return;
+            const delta = e.clientX - resizeState.startX;
+            const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(resizeState.startWidth + delta));
+            columnWidths[resizeState.col] = nextWidth;
 
-            const counts = {};
-            data.forEach(r => {
-                const key = r.AccountEmp || 'Chưa gán';
-                counts[key] = (counts[key] || 0) + 1;
-            });
+            const visibleHeaders = getVisibleHeaders();
+            const table = document.getElementById('data-table');
+            const totalWidth = visibleHeaders.reduce((sum, c) => sum + getColWidth(c), 0);
+            table.style.width = `${Math.max(totalWidth, 600)}px`;
 
-            const top = Object.entries(counts)
-                .sort((a, b) => b[1] - a[1])
-                .slice(0, 10);
+            const colIdx = visibleHeaders.indexOf(resizeState.col);
+            if (colIdx >= 0) {
+                const th = document.querySelectorAll('#table-head th')[colIdx];
+                if (th) th.style.width = `${nextWidth}px`;
+                document.querySelectorAll('#table-body tr').forEach(tr => {
+                    const td = tr.children[colIdx];
+                    if (td) td.style.width = `${nextWidth}px`;
+                });
+            }
+        });
 
-            chartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: top.map(x => x[0]),
-                    datasets: [{
-                        label: 'Số bản ghi',
-                        data: top.map(x => x[1]),
-                        backgroundColor: 'rgba(37, 99, 235, 0.75)',
-                        borderRadius: 6
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
-            });
+        document.addEventListener('mouseup', () => {
+            if (!resizeState) return;
+            resizeState.handle?.classList.remove('resizing');
+            document.body.classList.remove('cursor-col-resize', 'select-none');
+            resizeState = null;
+            saveLayout('Đã lưu độ rộng cột');
+        });
+
+        function renderBody() {
+            const visibleHeaders = getVisibleHeaders();
+            const tbody = document.getElementById('table-body');
+            if (!visibleHeaders.length) {
+                tbody.innerHTML = `<tr><td class="px-6 py-8 text-center text-slate-400">Tất cả cột đang bị ẩn. Bấm <strong>Cột hiển thị</strong> để bật lại.</td></tr>`;
+                return;
+            }
+            if (!filteredData.length) {
+                tbody.innerHTML = `<tr><td colspan="${visibleHeaders.length}" class="px-6 py-8 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filteredData.map(row => `
+                <tr class="hover:bg-slate-50 transition">
+                    ${visibleHeaders.map(col => {
+                        const width = getColWidth(col);
+                        const val = row[col] ?? '';
+                        return `<td style="width:${width}px; min-width:${MIN_COL_WIDTH}px;" title="${escapeHtml(val)}" class="col-cell px-3.5 py-2.5">${escapeHtml(val)}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
         }
 
         function escapeHtml(str) {
@@ -760,8 +761,10 @@
                 .replace(/"/g, '&quot;');
         }
 
-        renderColumnManager();
-        initColumnFiltersUI();
+        function escapeJs(str) {
+            return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
         fetchSheetData();
     </script>
 </body>
