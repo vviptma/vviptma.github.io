@@ -15,7 +15,7 @@
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
-                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Sắp xếp &amp; tìm kiếm theo AccountEmp</p>
+                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Lọc AccountEmp &amp; ngày hẹn Xanh/Đỏ</p>
             </div>
             <div class="flex items-center gap-3">
                 <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
@@ -43,29 +43,76 @@
             </div>
         </div>
 
-        <!-- Tìm kiếm AccountEmp + Biểu đồ -->
+        <!-- Bộ lọc + Biểu đồ -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 space-y-4">
                 <div>
-                    <label for="emp-search" class="block text-sm font-semibold text-slate-800 mb-2">
+                    <label for="emp-search" class="block text-sm font-semibold text-slate-800 mb-1.5">
                         Tìm kiếm theo AccountEmp
                     </label>
                     <input type="text" id="emp-search" list="emp-list" oninput="applyFiltersAndSort()"
                            placeholder="VD: QBHTI.HUNGNT38..."
-                           class="w-full px-3.5 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                           class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
                     <datalist id="emp-list"></datalist>
-                    <button onclick="clearEmpSearch()" class="mt-2.5 text-xs text-blue-600 hover:underline">
-                        Xóa bộ lọc AccountEmp
-                    </button>
                 </div>
-                <p class="text-xs text-slate-400 mt-4">
-                    Bấm vào tiêu đề cột trong bảng để sắp xếp tăng/giảm dần.
-                </p>
+
+                <!-- Lọc AppointmentDateBlue -->
+                <div class="pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-blue-700 uppercase tracking-wide">AppointmentDateBlue</span>
+                        <label class="inline-flex items-center gap-1 text-xs text-slate-600 cursor-pointer">
+                            <input type="checkbox" id="blue-include-empty" onchange="applyFiltersAndSort()" checked class="rounded border-slate-300">
+                            Giữ dòng trống
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="blue-from" class="block text-[11px] text-slate-500 mb-0.5">Từ ngày</label>
+                            <input type="date" id="blue-from" onchange="applyFiltersAndSort()"
+                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="blue-to" class="block text-[11px] text-slate-500 mb-0.5">Đến ngày</label>
+                            <input type="date" id="blue-to" onchange="applyFiltersAndSort()"
+                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lọc AppointmentDateRed -->
+                <div class="pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-rose-700 uppercase tracking-wide">AppointmentDateRed</span>
+                        <label class="inline-flex items-center gap-1 text-xs text-slate-600 cursor-pointer">
+                            <input type="checkbox" id="red-include-empty" onchange="applyFiltersAndSort()" checked class="rounded border-slate-300">
+                            Giữ dòng trống
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="red-from" class="block text-[11px] text-slate-500 mb-0.5">Từ ngày</label>
+                            <input type="date" id="red-from" onchange="applyFiltersAndSort()"
+                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        </div>
+                        <div>
+                            <label for="red-to" class="block text-[11px] text-slate-500 mb-0.5">Đến ngày</label>
+                            <input type="date" id="red-to" onchange="applyFiltersAndSort()"
+                                   class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-1">
+                    <button onclick="clearAllFilters()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition">
+                        Xóa tất cả bộ lọc
+                    </button>
+                    <span class="text-[11px] text-slate-400">Bấm tiêu đề để sort</span>
+                </div>
             </div>
 
             <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-100">
                 <h3 class="text-sm font-semibold text-slate-800 mb-3">Top 10 AccountEmp theo số lượng bản ghi</h3>
-                <div class="relative h-56 w-full">
+                <div class="relative h-72 w-full">
                     <canvas id="empChart"></canvas>
                 </div>
             </div>
@@ -87,7 +134,6 @@
         const SHEET_NAME = 'DataTracker';
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
 
-        // Đúng 12 cột yêu cầu
         const COLUMNS = [
             'BlockName',
             'CreateDate',
@@ -146,8 +192,70 @@
             dl.innerHTML = uniqueEmps.map(emp => `<option value="${escapeHtml(emp)}"></option>`).join('');
         }
 
-        function clearEmpSearch() {
+        // Trả về timestamp đầu ngày (00:00:00 local) để so sánh theo YYYY-MM-DD
+        function parseDateToDayStart(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+
+            // Dạng DD/MM/YYYY hoặc DD-MM-YYYY (kèm giờ tùy chọn)
+            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+.*)?$/);
+            if (dmy) {
+                const p1 = parseInt(dmy[1], 10);
+                const p2 = parseInt(dmy[2], 10);
+                const year = parseInt(dmy[3], 10);
+                // Nếu phần đầu > 12 chắc chắn là DD/MM/YYYY; mặc định Sheet thường là MM/DD/YYYY như 12/30/2026
+                let month = p1;
+                let day = p2;
+                if (p1 > 12 && p2 <= 12) {
+                    day = p1;
+                    month = p2;
+                }
+                const dt = new Date(year, month - 1, day);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            // Dạng YYYY-MM-DD hoặc ISO
+            const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (ymd) {
+                const dt = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const fallback = new Date(s);
+            if (isNaN(fallback.getTime())) return null;
+            return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate()).getTime();
+        }
+
+        function inputDateToDayStart(inputVal) {
+            if (!inputVal) return null;
+            const [y, m, d] = inputVal.split('-').map(Number);
+            if (!y || !m || !d) return null;
+            return new Date(y, m - 1, d).getTime();
+        }
+
+        function matchDateRange(rawVal, fromInput, toInput, includeEmpty) {
+            const fromTs = inputDateToDayStart(fromInput);
+            const toTs = inputDateToDayStart(toInput);
+
+            // Không chọn khoảng ngày nào -> không lọc cột này
+            if (fromTs === null && toTs === null) return true;
+
+            const rowTs = parseDateToDayStart(rawVal);
+            if (rowTs === null) return includeEmpty;
+
+            if (fromTs !== null && rowTs < fromTs) return false;
+            if (toTs !== null && rowTs > toTs) return false;
+            return true;
+        }
+
+        function clearAllFilters() {
             document.getElementById('emp-search').value = '';
+            document.getElementById('blue-from').value = '';
+            document.getElementById('blue-to').value = '';
+            document.getElementById('red-from').value = '';
+            document.getElementById('red-to').value = '';
+            document.getElementById('blue-include-empty').checked = true;
+            document.getElementById('red-include-empty').checked = true;
             applyFiltersAndSort();
         }
 
@@ -161,18 +269,27 @@
             applyFiltersAndSort();
         }
 
-        function parseDateValue(val) {
-            if (!val) return null;
-            const d = new Date(val);
-            return isNaN(d.getTime()) ? null : d.getTime();
-        }
-
         function applyFiltersAndSort() {
-            const query = (document.getElementById('emp-search').value || '').trim().toLowerCase();
+            const empQuery = (document.getElementById('emp-search').value || '').trim().toLowerCase();
+            const blueFrom = document.getElementById('blue-from').value;
+            const blueTo = document.getElementById('blue-to').value;
+            const blueEmpty = document.getElementById('blue-include-empty').checked;
+
+            const redFrom = document.getElementById('red-from').value;
+            const redTo = document.getElementById('red-to').value;
+            const redEmpty = document.getElementById('red-include-empty').checked;
 
             let filtered = rawData.filter(row => {
-                if (!query) return true;
-                return (row.AccountEmp || '').toLowerCase().includes(query);
+                if (empQuery && !(row.AccountEmp || '').toLowerCase().includes(empQuery)) {
+                    return false;
+                }
+                if (!matchDateRange(row.AppointmentDateBlue, blueFrom, blueTo, blueEmpty)) {
+                    return false;
+                }
+                if (!matchDateRange(row.AppointmentDateRed, redFrom, redTo, redEmpty)) {
+                    return false;
+                }
+                return true;
             });
 
             if (sortKey) {
@@ -180,11 +297,10 @@
                     const va = a[sortKey] || '';
                     const vb = b[sortKey] || '';
 
-                    // Ưu tiên so sánh ngày nếu là cột ngày giờ
                     if (['CreateDate', 'AppointmentDateBlue', 'AppointmentDateRed'].includes(sortKey)) {
-                        const da = parseDateValue(va);
-                        const db = parseDateValue(vb);
-                        if (da !== null && db !== null) {
+                        const da = parseDateToDayStart(va);
+                        const db = parseDateToDayStart(vb);
+                        if (da !== null && db !== null && da !== db) {
                             return sortAsc ? da - db : db - da;
                         }
                     }
