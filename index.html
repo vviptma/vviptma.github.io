@@ -1,753 +1,223 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="vi">
 <head>
-    <script type="text/javascript">
-        var today = new Date();
-        var expiry = new Date(today.getTime() + 30 * 24 * 3600 * 1000); // plus 30 days
-
-        function getCookie(name) {
-            var re = new RegExp(name + "=([^;]+)");
-            var value = re.exec(document.cookie);
-            return (value != null) ? unescape(value[1]) : null;
-        }
-
-        var expireddate = new Date(today.getTime() - 24 * 3600 * 1000); // less 24 hours
-
-        function deleteCookies() {
-            var allCookies = document.cookie.split(';');
-            for (var i = 0; i < allCookies.length; i++)
-                document.cookie = allCookies[i] + "=;expires=" + new Date(0).toUTCString();
-        }
-
-        function RedirectPage(){
-            document.location.href="/login.html";
-        }
-
-        function checkCookie() {
-            var user = getCookie("email");
-            if (user == null) {
-                document.getElementById("btn-login-cookie").style.display = "block";
-                document.getElementById("btn-logout-cookie").style.display = "none";
-            }else{
-                document.getElementById("btn-login-cookie").style.display = "none";
-                document.getElementById("btn-logout-cookie").style.display = "block";
-            }
-        }
-    </script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="">
-    <meta name="author" content="">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-
-    <title>HTML5 Template</title>
-
-    <!-- Bootstrap core CSS -->
-    <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-
-    <!-- Additional CSS Files -->
-    <link rel="stylesheet" href="assets/css/fontawesome.css">
-    <link rel="stylesheet" href="assets/css/templatemo-space-dynamic.css">
-    <link rel="stylesheet" href="assets/css/animated.css">
-    <link rel="stylesheet" href="assets/css/owl.css">
-    <script src='https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js'></script>
-    <!-- Ruồi start -->
-<script type='text/javascript'>
-    //<![CDATA[
-    function Fly(fid, type, color, sh, sw, x, y, fly_img, name) {
-    if (typeof fly_img == "undefined" || fly_img == '') {
-    var fly_img = "image/flies.png";
-    }
-    if (typeof sh == "undefined" || sh == 0 || typeof sw == "undefined" || sw == 0) {
-    if (typeof(window.innerWidth) == 'number') {
-    var sw = window.innerWidth;
-    var sh = window.innerHeight;
-    } else if (document.documentElement && (document.documentElement.clientWidth || document.documentElement.clientHeight)) {
-    var sw = document.documentElement.clientWidth;
-    var sh = document.documentElement.clientHeight;
-    } else if (document.body && (document.body.clientWidth || document.body.clientHeight)) {
-    var sw = document.body.clientWidth;
-    var sh = document.body.clientHeight;
-    };
-    }
-    var f = document.createElement("DIV");
-    var offset = 200;
-    var offsetb = 250;
-    var caminando = true;
-    if (typeof x == "undefined" || x == 0 || typeof y == "undefined" || y == 0) {
-    var x = 0;
-    var y = 0;  
-    if(Math.random() < 0.5){
-    if(Math.random() < 0.5){
-    var x = 5;
-    } else {
-    var x = (sw-50);
-    }
-    var y = Math.round(Math.random()*(sh-50));
-    } else {
-    if(Math.random() < 0.5){
-    var y = 5;    
-    } else {
-    var y = (sh-50);    
-    }
-    var x = Math.round(Math.random()*(sw-50));
-    }
-    }
-    if (typeof xx == "undefined" || xx == 0) {
-    var xx = 3;
-    } 
-    if (typeof yy == "undefined" || yy == 0) {
-    var yy = 3;
-    }
-    this.movestep = 30;
-    this.type = type;
-    this.name = name;
-    this.color = color;
-    this.fid = fid;
-    this.move_strange = false;
-    if (Math.random() < 0.5) {
-    this.gender = "Ã„ÂÃ¡Â»Â±c";
-    } else {
-    this.gender = "CÄ‚Â¡i";
-    }
-    f.title = this.name + "\nLoÃ¡ÂºÂ¡i: "+this.type+"\nMÄ‚ u sÃ¡ÂºÂ¯c: "+this.color+"\nGiÃ¡Â»â€ºi tÄ‚Â­nh: "+this.gender;
-    f.id = fid;
-    f.style.width = "50px";
-    f.style.height = "50px";
-    f.style.backgroundImage = "url(" + fly_img + ")";
-    f.style.backgroundPosition = "0px -" + offset + "px";
-    f.style.position = "absolute";//"absolute";
-    f.style.left = Math.round(x) + "px";
-    f.style.top = Math.round(y) + "px";
-    f.style.zIndex = 9999;
-    f.style.cursor = "pointer";
-    f.style.cursor = "url('/images/xit_muoi.png'), auto;";
-    var parent = this;
-    f.addEventListener('click',function(){
-    parent.flying();
-    },false);
-    document.body.appendChild(f);
-    this.setmove = function(id) {
-    var parent = this;
-    if (!parent.move_strange){
-    if (y >= (sh-50) || Math.random() < 0.005) {
-    yy = -yy;
-    c();
-    } else if (y <= 1 || Math.random() < 0.005) {
-    yy = -yy;
-    c();
-    }
-    if (x >= (sw-50) || Math.random() < 0.005) {
-    xx = -xx;
-    c();
-    } else if (x <= 1 || Math.random() < 0.005) {
-    xx = -xx;
-    c();
-    }
-    }
-    x = x + xx;
-    y = y + yy;
-    
-    f.style.left = Math.round(x) + "px";
-    f.style.top = Math.round(y) + "px";
-    if (Math.random() < 0.05) {
-    clearInterval(id);
-    id = setInterval(function() {
-    parent.p(id)
-    }, this.movestep);
-    caminando = false;
-    showOffset(offset);
-    } else {
-    if (caminando) {
-    caminando = false;
-    showOffset(offset);
-    } else {
-    caminando = true;
-    showOffset(offsetb);
-    }
-    }
-    };
-    this.p = function(id, movestep) {
-    var parent = this;
-    if (Math.random() < 0.075) {
-    clearInterval(id);
-    id = setInterval(function() {
-    parent.setmove(id)
-    }, parent.movestep);
-    }
-    };
-    function c() {
-    if (yy < 0) {
-    if (xx < 0) {
-    offset = 100;
-    offsetb = 150;
-    } else {
-    offset = 0;
-    offsetb = 50;
-    }
-    } else if (xx < 0) {
-    offset = 300;
-    offsetb = 350;
-    } else {
-    offset = 200;
-    offsetb = 250;
-    }
-    };
-    function showOffset(o) {
-    f.style.backgroundPosition = "0px -" + o + "px";
-    }
-    this.move = function() {
-    var parent = this;
-    var id = setInterval(function() {
-    parent.setmove(id);
-    }, parent.movestep);
-    }
-    this.flying = function() {
-    this.movestep = 0;
-    var parent = this;
-    timeout = Math.random() * (5000 - 2500) + 2500;
-    setTimeout(function(){
-    parent.movestep = 30;
-    },timeout); 
-    }
-    this.moveout = function(){
-    var parent = this;
-    var outw = 0; var outh = 0; 
-    if (typeof(window.innerWidth) == 'number') {
-    var outw = window.innerWidth;
-    var outh = window.innerHeight;
-    } else if (document.documentElement && (document.documentElement.clientWidth || document.documentElement.clientHeight)) {
-    var outw = document.documentElement.clientWidth;
-    var outh = document.documentElement.clientHeight;
-    } else if (document.body && (document.body.clientWidth || document.body.clientHeight)) {
-    var outw = document.body.clientWidth;
-    var outh = document.body.clientHeight;
-    };
-    parent.move_strange = true;
-    var hide = setInterval(function(){
-    if (y >= outh-50 || x >= outw-50 || y <= 0 || x <= 0){
-    $("#"+parent.fid).hide();
-    parent.move_strange = false;
-    clearInterval(hide);
-    }
-    }, 30);
-    }
-    this.goback = function(){  
-    var parent = this;  
-    var outw = 0; var outh = 0; 
-    if (typeof(window.innerWidth) == 'number') {
-    var outw = window.innerWidth;
-    var outh = window.innerHeight;
-    } else if (document.documentElement && (document.documentElement.clientWidth || document.documentElement.clientHeight)) {
-    var outw = document.documentElement.clientWidth;
-    var outh = document.documentElement.clientHeight;
-    } else if (document.body && (document.body.clientWidth || document.body.clientHeight)) {
-    var outw = document.body.clientWidth;
-    var outh = document.body.clientHeight;
-    };
-    parent.move_strange = true;
-    var show = setInterval(function(){
-    if (y >= outh-50 || x >= outw-50 || y <= 0 || x <= 0){
-    $("#"+parent.fid).show();
-    parent.move_strange = false; 
-    clearInterval(show);
-    }
-    }, 30);
-    }
-    }
-    $(document).ready(function() {
-    var this_js_script = $('script[src*=flies-obj]');
-    // var var_1 = 0;
-    // alert(var_1);
-    var var_1 = this_js_script.attr('var_1');// bat tat ruoi
-    // alert(var_1);
-    var var_2 = this_js_script.attr('var_2');// nhiu ruoi
-    var var_3 = this_js_script.attr('var_3');// nhiu ruoi
-    // var var_3 = this_js_script.attr('var_3');// loai ruoi
-    // alert(var_2);
-    if(var_3 == 'true'){
-    var height_fly  = 170;
-    var width_fly  =  1000;
-    }else{
-    var height_fly  =  0;
-    var width_fly  = 0;
-    }
-    if(var_1 == 'false'){
-    return false;
-    }
-    var value = Math.floor(Math.random() * 4) + 1  ;
-    // alert(value);
-    switch (value) { 
-    case 1: 
-    var fly = new Fly("test", "NhÃ¡ÂºÂ·ng", "Ã„Âen", height_fly, width_fly, 0, 0, "https://1.bp.blogspot.com/-gw4ADu38VZI/VtDSJWxpBVI/AAAAAAAAClo/LfFRNfLD6YQ/s1600/flies.png", "Long ruÃ¡Â»â€œi"); 
-    break;
-    case 2: 
-    var fly = new Fly("test", "NhÃ¡ÂºÂ·ng", "Xanh", height_fly, width_fly, 0, 0, "https://2.bp.blogspot.com/-RJWSmB7LWCs/VtDQbezMLkI/AAAAAAAAClc/4BMD7iBSQzw/s1600/style_1.png", "King ruÃ¡Â»â€œi");
-    break;
-    case 3: 
-    var fly = new Fly("test", "NhÃ¡ÂºÂ·ng", "TuyÃ¡Â»â€¡t sÃ¡ÂºÂ¯c", height_fly, width_fly, 0, 0, "https://1.bp.blogspot.com/-O6lAftMxB50/VtDQbAdt1hI/AAAAAAAAClY/v-9OEzMS1VQ/s1600/style_2.png","Tom ruÃ¡Â»â€œi");
-    break;  
-    case 4: 
-    var fly = new Fly("test", "NhÃ¡ÂºÂ·ng", "HÃ¡Â»â€œng", height_fly, width_fly, 0, 0, "https://1.bp.blogspot.com/-Q7Lzc5UOMJg/VtDQbJjA-KI/AAAAAAAAClU/11UJMD7hf4k/s1600/style_3.png", "Queen ruÃ¡Â»â€œi");
-    break;
-    }
-    fly.move(); 
-    if(var_2 == 'true'){
-    var fly2 = new Fly("test", "NhÃ¡ÂºÂ·ng", "Xanh", height_fly, width_fly, 0, 0, "https://2.bp.blogspot.com/-RJWSmB7LWCs/VtDQbezMLkI/AAAAAAAAClc/4BMD7iBSQzw/s1600/style_1.png", "King ruÃ¡Â»â€œi");
-    // var fly3 = new Fly("test", "NhÃ¡ÂºÂ·ng", "TuyÃ¡Â»â€¡t sÃ¡ÂºÂ¯c", 0, 0, 0, 0, "https://1.bp.blogspot.com/-O6lAftMxB50/VtDQbAdt1hI/AAAAAAAAClY/v-9OEzMS1VQ/s1600/style_2.png","Tom ruÃ¡Â»â€œi");
-    // var fly4 = new Fly("test", "NhÃ¡ÂºÂ·ng", "HÃ¡Â»â€œng", 0, 0, 0, 0, "https://1.bp.blogspot.com/-Q7Lzc5UOMJg/VtDQbJjA-KI/AAAAAAAAClU/11UJMD7hf4k/s1600/style_3.png", "Queen ruÃ¡Â»â€œi");
-    fly2.move();
-    fly2.flying();
-    // fly3.move();
-    // fly4.move();
-    // fly4.flying();
-    }
-    $("#btnMove").click(function() {
-    fly.move();
-    fly2.move();
-    fly3.move();
-    });
-    $("#btnFlying").click(function() {
-    fly.flying();
-    });
-    $("#btnHide").click(function() {
-    fly.moveout();
-    });
-    $("#btnShow").click(function() {
-    fly.goback();
-    });
-    });
-    //]]>
-    </script>
-    <!-- Ruồi end -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataTracker Dashboard</title>
+    <!-- Tailwind CSS cho giao diện -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js cho biểu đồ -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PapaParse để đọc CSV từ Google Sheets -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 </head>
+<body class="bg-slate-50 text-slate-800 font-sans">
 
-<body onload="checkCookie()">
+    <div class="max-w-7xl mx-auto p-6">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
+                <p class="text-slate-500 text-sm mt-1">Dữ liệu đồng bộ trực tiếp từ Google Sheets</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                    Đang tải dữ liệu...
+                </span>
+                <button onclick="fetchSheetData()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow transition">
+                    Làm mới dữ liệu
+                </button>
+            </div>
+        </header>
 
-    <!-- ***** Preloader Start ***** -->
-    <div id="js-preloader" class="js-preloader">
-        <div class="preloader-inner">
-            <span class="dot"></span>
-            <div class="dots">
-                <span></span>
-                <span></span>
-                <span></span>
+        <!-- Thẻ thống kê (KPI Cards) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Tổng số dòng dữ liệu</p>
+                <h2 id="total-rows" class="text-3xl font-bold text-slate-900 mt-2">0</h2>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Tổng số cột</p>
+                <h2 id="total-cols" class="text-3xl font-bold text-slate-900 mt-2">0</h2>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Cập nhật lần cuối</p>
+                <h2 id="last-updated" class="text-xl font-semibold text-slate-900 mt-3">--:--:--</h2>
             </div>
         </div>
-    </div>
-    <!-- ***** Preloader End ***** -->
 
-    <!-- ***** Header Area Start ***** -->
-    <header class="header-area header-sticky wow slideInDown" data-wow-duration="0.75s" data-wow-delay="0s">
-        <div class="container">
-            <div class="row">
-                <div class="col-12">
-                    <nav class="main-nav">
-                        <!-- ***** Logo Start ***** -->
-                        <a href="index.html" class="logo">
-                            <h4>Two<span> Devs</span></h4>
-                        </a>
-                        <!-- ***** Logo End ***** -->
-                        <!-- ***** Menu Start ***** -->
-                        <ul class="nav">
-                            <li class="scroll-to-section"><a href="contactform.html">Realtime Database (Firebase)</a>
-                            </li>
-                            <div id="btn-login-cookie" class="main-logout-button">
-                                <a href="/login.html">Đăng nhập Cookie</a>
-                            </div>
-                            <div id="btn-logout-cookie" class="main-logout-button">
-                                <button onclick="deleteCookies(); RedirectPage();">Đăng xuất Cookie</button>
-                            </div>
-                            <div id="btn-login-firebase" class="main-logout-button">
-                                <a href="/login-firebase.html">Đăng nhập Firebase</a>
-                            </div>
-                            <div id="btn-logout-firebase" class="main-logout-button">
-                                <button>Đăng xuất Firebase</button>
-                            </div>
-                        </ul>
-                        <a class='menu-trigger'>
-                            <span>Menu</span>
-                        </a>
-                        <!-- ***** Menu End ***** -->
-                    </nav>
+        <!-- Khu vực Biểu đồ & Tìm kiếm -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <h3 class="text-lg font-semibold text-slate-800 mb-4">Biểu đồ trực quan (Tự động theo cột)</h3>
+                <div class="relative h-64 w-full">
+                    <canvas id="myChart"></canvas>
+                </div>
+                <p class="text-xs text-slate-400 mt-2">*Biểu đồ tự động lấy cột đầu tiên làm nhãn và cột chứa số đầu tiên làm giá trị.</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4">Bộ lọc nhanh</h3>
+                    <label class="block text-sm text-slate-600 mb-2">Tìm kiếm trong bảng:</label>
+                    <input type="text" id="search-input" onkeyup="filterTable()" placeholder="Nhập từ khóa bất kỳ..." 
+                           class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="mt-6 p-4 bg-blue-50 rounded-lg text-sm text-blue-800">
+                    <strong>Mẹo:</strong> Nếu bảng không hiển thị, hãy đảm bảo Google Sheet đã được bật quyền <em>"Bất kỳ ai có đường liên kết đều có thể xem"</em>.
                 </div>
             </div>
         </div>
-    </header>
-    <!-- ***** Header Area End ***** -->
 
-    <div class="main-banner wow fadeIn" id="top" data-wow-duration="1s" data-wow-delay="0.5s">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-12">
-                    <div class="row">
-                        <div class="col-lg-6 align-self-center">
-                            <div class="left-content header-text wow fadeInLeft" data-wow-duration="1s" data-wow-delay="1s">
-                                <h6>Welcome to Space Dynamic</h6>
-                                <h2>We Make <em>Digital Ideas</em> &amp; <span>SEO</span> Marketing</h2>
-                                <p>Space Dynamic is a professional looking HTML template using a Bootstrap 5 (beta 2). This CSS template is free for you provided by <a rel="nofollow" href="https://templatemo.com/page/1" target="_parent">TemplateMo</a>.</p>
-                                <form id="search" action="#" method="GET">
-                                    <fieldset>
-                                        <input type="address" name="address" class="email" placeholder="Your website URL..." autocomplete="on" required>
-                                    </fieldset>
-                                    <fieldset>
-                                        <button type="submit" class="main-button">Analyze Site</button>
-                                    </fieldset>
-                                </form>
-                            </div>
-                        </div>
-                        <div class="col-lg-6">
-                            <div class="right-image wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.5s">
-                                <img src="assets/images/banner-right-image.png" alt="team meeting">
-                            </div>
-                        </div>
-                    </div>
-                </div>
+        <!-- Bảng dữ liệu chi tiết -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="p-6 border-b border-slate-100">
+                <h3 class="text-lg font-semibold text-slate-800">Dữ liệu chi tiết (Tab: DataTracker)</h3>
+            </div>
+            <div class="overflow-x-auto max-h-[500px]">
+                <table class="w-full text-left border-collapse">
+                    <thead id="table-head" class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 shadow-sm">
+                        <!-- Tiêu đề cột sẽ được render tại đây -->
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <!-- Dữ liệu dòng sẽ được render tại đây -->
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <div id="about" class="about-us section">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-4">
-                    <div class="left-image wow fadeIn" data-wow-duration="1s" data-wow-delay="0.2s">
-                        <img src="assets/images/about-left-image.png" alt="person graphic">
-                    </div>
-                </div>
-                <div class="col-lg-8 align-self-center">
-                    <div class="services">
-                        <div class="row">
-                            <div class="col-lg-6">
-                                <div class="item wow fadeIn" data-wow-duration="1s" data-wow-delay="0.5s">
-                                    <div class="icon">
-                                        <img src="assets/images/service-icon-01.png" alt="reporting">
-                                    </div>
-                                    <div class="right-text">
-                                        <h4>Data Analysis</h4>
-                                        <p>Lorem ipsum dolor sit amet, ctetur aoi adipiscing eliter</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-lg-6">
-                                <div class="item wow fadeIn" data-wow-duration="1s" data-wow-delay="0.7s">
-                                    <div class="icon">
-                                        <img src="assets/images/service-icon-02.png" alt="">
-                                    </div>
-                                    <div class="right-text">
-                                        <h4>Data Reporting</h4>
-                                        <p>Lorem ipsum dolor sit amet, ctetur aoi adipiscing eliter</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-lg-6">
-                                <div class="item wow fadeIn" data-wow-duration="1s" data-wow-delay="0.9s">
-                                    <div class="icon">
-                                        <img src="assets/images/service-icon-03.png" alt="">
-                                    </div>
-                                    <div class="right-text">
-                                        <h4>Web Analytics</h4>
-                                        <p>Lorem ipsum dolor sit amet, ctetur aoi adipiscing eliter</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-lg-6">
-                                <div class="item wow fadeIn" data-wow-duration="1s" data-wow-delay="1.1s">
-                                    <div class="icon">
-                                        <img src="assets/images/service-icon-04.png" alt="">
-                                    </div>
-                                    <div class="right-text">
-                                        <h4>SEO Suggestions</h4>
-                                        <p>Lorem ipsum dolor sit amet, ctetur aoi adipiscing eliter</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="services" class="our-services section">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-6 align-self-center  wow fadeInLeft" data-wow-duration="1s" data-wow-delay="0.2s">
-                    <div class="left-image">
-                        <img src="assets/images/services-left-image.png" alt="">
-                    </div>
-                </div>
-                <div class="col-lg-6 wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.2s">
-                    <div class="section-heading">
-                        <h2>Grow your website with our <em>SEO</em> service &amp; <span>Project</span> Ideas</h2>
-                        <p>Space Dynamic HTML5 template is free to use for your website projects. However, you are not permitted to redistribute the template ZIP file on any CSS template collection websites. Please contact us for more information. Thank you for your kind cooperation.</p>
-                    </div>
-                    <div class="row">
-                        <div class="col-lg-12">
-                            <div class="first-bar progress-skill-bar">
-                                <h4>Website Analysis</h4>
-                                <span>84%</span>
-                                <div class="filled-bar"></div>
-                                <div class="full-bar"></div>
-                            </div>
-                        </div>
-                        <div class="col-lg-12">
-                            <div class="second-bar progress-skill-bar">
-                                <h4>SEO Reports</h4>
-                                <span>88%</span>
-                                <div class="filled-bar"></div>
-                                <div class="full-bar"></div>
-                            </div>
-                        </div>
-                        <div class="col-lg-12">
-                            <div class="third-bar progress-skill-bar">
-                                <h4>Page Optimizations</h4>
-                                <span>94%</span>
-                                <div class="filled-bar"></div>
-                                <div class="full-bar"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="portfolio" class="our-portfolio section">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-6 offset-lg-3">
-                    <div class="section-heading  wow bounceIn" data-wow-duration="1s" data-wow-delay="0.2s">
-                        <h2>See What Our Agency <em>Offers</em> &amp; What We <span>Provide</span></h2>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-lg-3 col-sm-6">
-                    <a href="#">
-                        <div class="item wow bounceInUp" data-wow-duration="1s" data-wow-delay="0.3s">
-                            <div class="hidden-content">
-                                <h4>SEO Analysis</h4>
-                                <p>Lorem ipsum dolor sit ameti ctetur aoi adipiscing eto.</p>
-                            </div>
-                            <div class="showed-content">
-                                <img src="assets/images/portfolio-image.png" alt="">
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-lg-3 col-sm-6">
-                    <a href="#">
-                        <div class="item wow bounceInUp" data-wow-duration="1s" data-wow-delay="0.4s">
-                            <div class="hidden-content">
-                                <h4>Website Reporting</h4>
-                                <p>Lorem ipsum dolor sit ameti ctetur aoi adipiscing eto.</p>
-                            </div>
-                            <div class="showed-content">
-                                <img src="assets/images/portfolio-image.png" alt="">
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-lg-3 col-sm-6">
-                    <a href="#">
-                        <div class="item wow bounceInUp" data-wow-duration="1s" data-wow-delay="0.5s">
-                            <div class="hidden-content">
-                                <h4>Performance Tests</h4>
-                                <p>Lorem ipsum dolor sit ameti ctetur aoi adipiscing eto.</p>
-                            </div>
-                            <div class="showed-content">
-                                <img src="assets/images/portfolio-image.png" alt="">
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-lg-3 col-sm-6">
-                    <a href="#">
-                        <div class="item wow bounceInUp" data-wow-duration="1s" data-wow-delay="0.6s">
-                            <div class="hidden-content">
-                                <h4>Data Analysis</h4>
-                                <p>Lorem ipsum dolor sit ameti ctetur aoi adipiscing eto.</p>
-                            </div>
-                            <div class="showed-content">
-                                <img src="assets/images/portfolio-image.png" alt="">
-                            </div>
-                        </div>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="blog" class="our-blog section">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-6 wow fadeInDown" data-wow-duration="1s" data-wow-delay="0.25s">
-                    <div class="section-heading">
-                        <h2>Check Out What Is <em>Trending</em> In Our Latest <span>News</span></h2>
-                    </div>
-                </div>
-                <div class="col-lg-6 wow fadeInDown" data-wow-duration="1s" data-wow-delay="0.25s">
-                    <div class="top-dec">
-                        <img src="assets/images/blog-dec.png" alt="">
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-lg-6 wow fadeInUp" data-wow-duration="1s" data-wow-delay="0.25s">
-                    <div class="left-image">
-                        <a href="#"><img src="assets/images/big-blog-thumb.jpg" alt="Workspace Desktop">
-                        </a>
-                        <div class="info">
-                            <div class="inner-content">
-                                <ul>
-                                    <li><i class="fa fa-calendar"></i> 24 Mar 2021</li>
-                                    <li><i class="fa fa-users"></i> TemplateMo</li>
-                                    <li><i class="fa fa-folder"></i> Branding</li>
-                                </ul>
-                                <a href="#"><h4>SEO Agency &amp; Digital Marketing</h4></a>
-                                <p>Lorem ipsum dolor sit amet, consectetur and sed doer ket eismod tempor incididunt ut labore et dolore magna...</p>
-                                <div class="main-blue-button">
-                                    <a href="#">Discover More</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-6 wow fadeInUp" data-wow-duration="1s" data-wow-delay="0.25s">
-                    <div class="right-list">
-                        <ul>
-                            <li>
-                                <div class="left-content align-self-center">
-                                    <span><i class="fa fa-calendar"></i> 18 Mar 2021</span>
-                                    <a href="#"><h4>New Websites &amp; Backlinks</h4></a>
-                                    <p>Lorem ipsum dolor sit amsecteturii and sed doer ket eismod...</p>
-                                </div>
-                                <div class="right-image">
-                                    <a href="#"><img src="assets/images/blog-thumb-01.jpg" alt="">
-                                    </a>
-                                </div>
-                            </li>
-                            <li>
-                                <div class="left-content align-self-center">
-                                    <span><i class="fa fa-calendar"></i> 14 Mar 2021</span>
-                                    <a href="#"><h4>SEO Analysis &amp; Content Ideas</h4></a>
-                                    <p>Lorem ipsum dolor sit amsecteturii and sed doer ket eismod...</p>
-                                </div>
-                                <div class="right-image">
-                                    <a href="#"><img src="assets/images/blog-thumb-01.jpg" alt="">
-                                    </a>
-                                </div>
-                            </li>
-                            <li>
-                                <div class="left-content align-self-center">
-                                    <span><i class="fa fa-calendar"></i> 06 Mar 2021</span>
-                                    <a href="#"><h4>SEO Tips &amp; Digital Marketing</h4></a>
-                                    <p>Lorem ipsum dolor sit amsecteturii and sed doer ket eismod...</p>
-                                </div>
-                                <div class="right-image">
-                                    <a href="#"><img src="assets/images/blog-thumb-01.jpg" alt="">
-                                    </a>
-                                </div>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="contact" class="contact-us section">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-6 align-self-center wow fadeInLeft" data-wow-duration="0.5s" data-wow-delay="0.25s">
-                    <div class="section-heading">
-                        <h2>Feel Free To Send Us a Message About Your Website Needs</h2>
-                        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed doer ket eismod tempor incididunt ut labore et dolores</p>
-                        <div class="phone-info">
-                            <h4>For any enquiry, Call Us: <span><i class="fa fa-phone"></i> <a href="#">010-020-0340</a></span></h4>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-6 wow fadeInRight" data-wow-duration="0.5s" data-wow-delay="0.25s">
-                    <form id="contact" action="" method="post">
-                        <div class="row">
-                            <div class="col-lg-6">
-                                <fieldset>
-                                    <input type="name" name="name" id="name" placeholder="Name" autocomplete="on" required>
-                                </fieldset>
-                            </div>
-                            <div class="col-lg-6">
-                                <fieldset>
-                                    <input type="surname" name="surname" id="surname" placeholder="Surname" autocomplete="on" required>
-                                </fieldset>
-                            </div>
-                            <div class="col-lg-12">
-                                <fieldset>
-                                    <input type="text" name="email" id="email" pattern="[^ @]*@[^ @]*" placeholder="Your Email" required="">
-                                </fieldset>
-                            </div>
-                            <div class="col-lg-12">
-                                <fieldset>
-                                    <textarea name="message" type="text" class="form-control" id="message" placeholder="Message" required=""></textarea>
-                                </fieldset>
-                            </div>
-                            <div class="col-lg-12">
-                                <fieldset>
-                                    <button type="submit" id="form-submit" class="main-button ">Send Message</button>
-                                </fieldset>
-                            </div>
-                        </div>
-                        <div class="contact-dec">
-                            <img src="assets/images/contact-decoration.png" alt="">
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <footer>
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-12 wow fadeIn" data-wow-duration="1s" data-wow-delay="0.25s">
-                    <p>© Copyright 2021 All Rights Reserved.
-
-                        <br>Design: <a rel="nofollow" href="#">Mai Anh Tú</a>
-                    </p>
-                </div>
-            </div>
-        </div>
-    </footer>
-    <!-- Scripts -->
-    <script src="vendor/jquery/jquery.min.js"></script>
-    <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script src="assets/js/owl-carousel.js"></script>
-    <script src="assets/js/animation.js"></script>
-    <script src="assets/js/imagesloaded.js"></script>
-    <script src="assets/js/templatemo-custom.js"></script>
-
-    <!-- The core Firebase JS SDK is always required and must be listed first -->
-    <!-- TODO: Add SDKs for Firebase products that you want to use https://firebase.google.com/docs/web/setup#available-libraries -->
-    <script src="https://www.gstatic.com/firebasejs/4.3.0/firebase.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.4.2/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.4.2/firebase-analytics.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.4.2/firebase-auth.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.4.2/firebase-database.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.4.2/firebase-storage.js"></script>
-    <script src="//ajax.googleapis.com/ajax/libs/jquery/1.11.0/jquery.min.js"></script>
-    <script src="login-firebase.js"></script>
     <script>
-        firebase.auth().onAuthStateChanged(function(user){
-              if(user){
-                document.getElementById("btn-login-firebase").style.display = "none";
-              }else{
-                document.getElementById("btn-logout-firebase").style.display = "none";
-              }
-        });
+        // Cấu hình Google Sheet của bạn
+        const SHEET_ID = '1sRV26AVwaJe_eiTxXlZ9nacba3X-gKM92LEOkp3PHQk';
+        const SHEET_NAME = 'DataTracker';
+        // Link xuất CSV trực tiếp từ Google Visualization API
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
+
+        let globalData = [];
+        let globalHeaders = [];
+        let chartInstance = null;
+
+        // Hàm lấy dữ liệu từ Google Sheets
+        function fetchSheetData() {
+            const statusBadge = document.getElementById('status-badge');
+            statusBadge.textContent = 'Đang tải dữ liệu...';
+            statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
+
+            Papa.parse(CSV_URL, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    globalData = results.data;
+                    globalHeaders = results.meta.fields || [];
+
+                    if (globalData.length === 0) {
+                        statusBadge.textContent = 'Không có dữ liệu hoặc chưa mở quyền xem';
+                        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
+                        return;
+                    }
+
+                    // Cập nhật KPI
+                    document.getElementById('total-rows').textContent = globalData.length;
+                    document.getElementById('total-cols').textContent = globalHeaders.length;
+                    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('vi-VN');
+
+                    // Render Bảng & Biểu đồ
+                    renderTable(globalData);
+                    renderAutoChart(globalData, globalHeaders);
+
+                    statusBadge.textContent = 'Đã kết nối thành công';
+                    statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
+                },
+                error: function(err) {
+                    console.error('Lỗi khi tải Google Sheet:', err);
+                    statusBadge.textContent = 'Lỗi kết nối (Kiểm tra quyền chia sẻ)';
+                    statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
+                }
+            });
+        }
+
+        // Render bảng HTML
+        function renderTable(data) {
+            const thead = document.getElementById('table-head');
+            const tbody = document.getElementById('table-body');
+
+            // Render tiêu đề
+            thead.innerHTML = `<tr>${globalHeaders.map(h => `<th class="px-6 py-3 font-semibold whitespace-nowrap">${h}</th>`).join('')}</tr>`;
+
+            // Render dòng dữ liệu
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${globalHeaders.length}" class="px-6 py-8 text-center text-slate-400">Không tìm thấy kết quả phù hợp</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(row => `
+                <tr class="hover:bg-slate-50 transition">
+                    ${globalHeaders.map(h => `<td class="px-6 py-3 whitespace-nowrap">${row[h] !== undefined ? row[h] : ''}</td>`).join('')}
+                </tr>
+            `).join('');
+        }
+
+        // Hàm lọc tìm kiếm
+        function filterTable() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const filtered = globalData.filter(row => {
+                return globalHeaders.some(h => String(row[h] || '').toLowerCase().includes(query));
+            });
+            renderTable(filtered);
+        }
+
+        // Hàm vẽ biểu đồ tự động dựa trên cột dữ liệu
+        function renderAutoChart(data, headers) {
+            const ctx = document.getElementById('myChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            if (headers.length < 2) return;
+
+            const labelCol = headers[0]; // Lấy cột đầu tiên làm nhãn
+            // Tìm cột đầu tiên có dữ liệu dạng số
+            let valueCol = headers.find((h, idx) => {
+                if (idx === 0) return false;
+                return data.some(row => !isNaN(parseFloat(String(row[h]).replace(/,/g, ''))));
+            }) || headers[1];
+
+            // Lấy tối đa 15 dòng đầu để biểu đồ dễ nhìn
+            const sliceData = data.slice(0, 15);
+            const labels = sliceData.map(r => r[labelCol] || 'N/A');
+            const values = sliceData.map(r => {
+                const num = parseFloat(String(r[valueCol] || '0').replace(/,/g, ''));
+                return isNaN(num) ? 0 : num;
+            });
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: valueCol,
+                        data: values,
+                        backgroundColor: 'rgba(59, 130, 246, 0.7)',
+                        borderColor: 'rgb(37, 99, 235)',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true, position: 'top' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // Tự động chạy khi mở trang
+        fetchSheetData();
     </script>
 </body>
-
 </html>
