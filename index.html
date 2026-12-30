@@ -28,6 +28,10 @@
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+        .multi-dropdown-panel {
+            max-height: 240px;
+            overflow-y: auto;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
@@ -123,16 +127,106 @@
             </div>
         </div>
 
-        <!-- Tìm kiếm nhanh -->
+        <!-- Tìm kiếm nâng cao (thay thế Tìm kiếm nhanh) -->
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 mb-6">
-            <h3 class="text-base font-semibold text-slate-800 mb-3">Tìm kiếm nhanh</h3>
-            <div class="flex flex-col sm:flex-row gap-2.5">
-                <input type="text" id="search-input" oninput="applyFilterAndSort()" placeholder="Nhập từ khóa bất kỳ trong bảng..."
-                       class="flex-1 px-3.5 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <button onclick="clearSearch()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition">
-                    Xóa tìm kiếm
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="text-base font-semibold text-slate-800">Bộ lọc &amp; tìm kiếm</h3>
+                    <p id="filter-summary" class="text-xs text-slate-500 mt-0.5">Đang hiển thị tất cả dữ liệu</p>
+                </div>
+                <button onclick="clearAllFilters()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition">
+                    Xóa tất cả bộ lọc
                 </button>
             </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                <!-- Chọn nhiều Block -->
+                <div class="relative" id="multi-block-wrapper">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Block (chọn nhiều)</label>
+                    <button type="button" onclick="toggleMultiDropdown('block')"
+                            class="w-full px-3.5 py-2 border border-slate-200 rounded-lg text-sm bg-white text-left flex items-center justify-between gap-2 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span id="block-trigger-text" class="truncate text-slate-600">Tất cả Block</span>
+                        <span class="text-slate-400 text-xs shrink-0">▼</span>
+                    </button>
+                    <div id="block-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 p-2.5">
+                        <input type="text" id="block-option-search" oninput="renderMultiOptions('block')" placeholder="Tìm tên Block..."
+                               class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div class="flex items-center justify-between text-[11px] mb-1.5 px-1">
+                            <button type="button" onclick="selectAllMulti('block')" class="text-blue-600 hover:underline">Chọn tất cả</button>
+                            <button type="button" onclick="clearMulti('block')" class="text-slate-500 hover:underline">Bỏ chọn</button>
+                        </div>
+                        <div id="block-options" class="multi-dropdown-panel space-y-1 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- Chọn nhiều Nhân sự -->
+                <div class="relative" id="multi-emp-wrapper">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nhân sự / AccountEmp (chọn nhiều)</label>
+                    <button type="button" onclick="toggleMultiDropdown('emp')"
+                            class="w-full px-3.5 py-2 border border-slate-200 rounded-lg text-sm bg-white text-left flex items-center justify-between gap-2 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span id="emp-trigger-text" class="truncate text-slate-600">Tất cả nhân sự</span>
+                        <span class="text-slate-400 text-xs shrink-0">▼</span>
+                    </button>
+                    <div id="emp-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 p-2.5">
+                        <input type="text" id="emp-option-search" oninput="renderMultiOptions('emp')" placeholder="Tìm nhân sự..."
+                               class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div class="flex items-center justify-between text-[11px] mb-1.5 px-1">
+                            <button type="button" onclick="selectAllMulti('emp')" class="text-blue-600 hover:underline">Chọn tất cả</button>
+                            <button type="button" onclick="clearMulti('emp')" class="text-slate-500 hover:underline">Bỏ chọn</button>
+                        </div>
+                        <div id="emp-options" class="multi-dropdown-panel space-y-1 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- Tìm kiếm theo Ngày tạo -->
+                <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-slate-700">Ngày tạo</span>
+                        <label class="inline-flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer">
+                            <input type="checkbox" id="create-include-empty" onchange="applyFilterAndSort()" checked class="rounded border-slate-300">
+                            Giữ trống
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="create-date-from" class="block text-[10px] text-slate-500 mb-0.5">Từ ngày</label>
+                            <input type="date" id="create-date-from" onchange="applyFilterAndSort()"
+                                   class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="create-date-to" class="block text-[10px] text-slate-500 mb-0.5">Đến ngày</label>
+                            <input type="date" id="create-date-to" onchange="applyFilterAndSort()"
+                                   class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tìm kiếm theo Lịch hẹn (Xanh / Đỏ) -->
+                <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold text-slate-700">Lịch hẹn (Xanh / Đỏ)</span>
+                        <label class="inline-flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer">
+                            <input type="checkbox" id="schedule-include-empty" onchange="applyFilterAndSort()" checked class="rounded border-slate-300">
+                            Giữ trống
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="schedule-date-from" class="block text-[10px] text-slate-500 mb-0.5">Từ ngày</label>
+                            <input type="date" id="schedule-date-from" onchange="applyFilterAndSort()"
+                                   class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="schedule-date-to" class="block text-[10px] text-slate-500 mb-0.5">Đến ngày</label>
+                            <input type="date" id="schedule-date-to" onchange="applyFilterAndSort()"
+                                   class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chips hiển thị lựa chọn đang active -->
+            <div id="selected-chips" class="flex flex-wrap gap-1.5 mt-3"></div>
         </div>
 
         <!-- Bảng dữ liệu chi tiết -->
@@ -189,6 +283,11 @@
         let draggedCol = null;
         let resizeState = null;
 
+        let selectedBlocks = new Set();
+        let selectedEmps = new Set();
+        let blockOptionsList = [];
+        let empOptionsList = [];
+
         function normalizeColName(name) {
             return String(name || '')
                 .normalize('NFD')
@@ -217,6 +316,14 @@
                 if (candidates.some(c => nh.includes(normalizeColName(c)))) return h;
             }
             return null;
+        }
+
+        function getScheduleColumns() {
+            return [
+                findColumnByCandidates(['AppointmentDateBlue', 'Hẹn xanh', 'Hen xanh', 'HẹnTKXANH', 'HẸN NGÀY']),
+                findColumnByCandidates(['AppointmentDateRed', 'Hẹn đỏ', 'Hen do', 'HẹnTKĐỎ']),
+                findColumnByCandidates(['Lịch', 'Lich', 'Lịch hẹn', 'Lich hen'])
+            ].filter(Boolean);
         }
 
         function isNetTask(row, taskCol) {
@@ -249,6 +356,69 @@
                 parts.push(`Đỏ: ${[redDate, redSlot].filter(Boolean).join(' ')}`);
             }
             return parts.join(' • ') || '—';
+        }
+
+        function parseDateToDayStartMs(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            if (!s) return null;
+
+            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+.*)?$/);
+            if (dmy) {
+                const p1 = parseInt(dmy[1], 10);
+                const p2 = parseInt(dmy[2], 10);
+                const year = parseInt(dmy[3], 10);
+                let month = p1;
+                let day = p2;
+                if (p1 > 12 && p2 <= 12) {
+                    day = p1;
+                    month = p2;
+                }
+                const dt = new Date(year, month - 1, day);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (ymd) {
+                const dt = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const dt = new Date(s);
+            if (isNaN(dt.getTime())) return null;
+            return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+        }
+
+        function inputDateToDayStartMs(inputVal) {
+            if (!inputVal) return null;
+            const [y, m, d] = inputVal.split('-').map(Number);
+            if (!y || !m || !d) return null;
+            return new Date(y, m - 1, d).getTime();
+        }
+
+        function matchSingleDateRange(rawVal, fromMs, toMs, includeEmpty) {
+            if (fromMs === null && toMs === null) return true;
+            const rowMs = parseDateToDayStartMs(rawVal);
+            if (rowMs === null) return includeEmpty;
+            if (fromMs !== null && rowMs < fromMs) return false;
+            if (toMs !== null && rowMs > toMs) return false;
+            return true;
+        }
+
+        function matchScheduleRange(row, schedCols, fromMs, toMs, includeEmpty) {
+            if (fromMs === null && toMs === null) return true;
+            if (!schedCols.length) return true;
+
+            const parsedDates = schedCols
+                .map(col => parseDateToDayStartMs(row[col]))
+                .filter(ms => ms !== null);
+
+            if (!parsedDates.length) return includeEmpty;
+            return parsedDates.some(ms => {
+                if (fromMs !== null && ms < fromMs) return false;
+                if (toMs !== null && ms > toMs) return false;
+                return true;
+            });
         }
 
         function parseDateTimeMs(val) {
@@ -365,6 +535,152 @@
                 btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
                 btn.textContent = 'Chỉ lọc bảng dưới theo 3 giờ (NET)';
             }
+            applyFilterAndSort();
+        }
+
+        function buildMultiFilterOptions() {
+            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
+
+            blockOptionsList = blockCol
+                ? [...new Set(rawData.map(r => String(r[blockCol] || '').trim()).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
+                : [];
+
+            empOptionsList = empCol
+                ? [...new Set(rawData.map(r => String(r[empCol] || '').trim()).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
+                : [];
+
+            selectedBlocks = new Set([...selectedBlocks].filter(v => blockOptionsList.includes(v)));
+            selectedEmps = new Set([...selectedEmps].filter(v => empOptionsList.includes(v)));
+
+            renderMultiOptions('block');
+            renderMultiOptions('emp');
+            updateMultiTriggerTexts();
+        }
+
+        function toggleMultiDropdown(kind) {
+            const other = kind === 'block' ? 'emp' : 'block';
+            document.getElementById(`${other}-dropdown`).classList.add('hidden');
+            document.getElementById(`${kind}-dropdown`).classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('multi-block-wrapper')?.contains(e.target)) {
+                document.getElementById('block-dropdown')?.classList.add('hidden');
+            }
+            if (!document.getElementById('multi-emp-wrapper')?.contains(e.target)) {
+                document.getElementById('emp-dropdown')?.classList.add('hidden');
+            }
+        });
+
+        function renderMultiOptions(kind) {
+            const list = kind === 'block' ? blockOptionsList : empOptionsList;
+            const selected = kind === 'block' ? selectedBlocks : selectedEmps;
+            const search = (document.getElementById(`${kind}-option-search`).value || '').trim().toLowerCase();
+            const container = document.getElementById(`${kind}-options`);
+
+            const items = list.filter(v => !search || v.toLowerCase().includes(search));
+            if (!items.length) {
+                container.innerHTML = `<div class="px-2 py-2 text-slate-400 text-center">Không có lựa chọn</div>`;
+                return;
+            }
+
+            container.innerHTML = items.map(val => `
+                <label class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" ${selected.has(val) ? 'checked' : ''}
+                           onchange="toggleMultiValue('${kind}', '${escapeJs(val)}', this.checked)"
+                           class="rounded border-slate-300">
+                    <span class="truncate text-slate-700" title="${escapeHtml(val)}">${escapeHtml(val)}</span>
+                </label>
+            `).join('');
+        }
+
+        function toggleMultiValue(kind, val, checked) {
+            const set = kind === 'block' ? selectedBlocks : selectedEmps;
+            if (checked) set.add(val);
+            else set.delete(val);
+            updateMultiTriggerTexts();
+            applyFilterAndSort();
+        }
+
+        function selectAllMulti(kind) {
+            const list = kind === 'block' ? blockOptionsList : empOptionsList;
+            const search = (document.getElementById(`${kind}-option-search`).value || '').trim().toLowerCase();
+            const set = kind === 'block' ? selectedBlocks : selectedEmps;
+            list.filter(v => !search || v.toLowerCase().includes(search)).forEach(v => set.add(v));
+            renderMultiOptions(kind);
+            updateMultiTriggerTexts();
+            applyFilterAndSort();
+        }
+
+        function clearMulti(kind) {
+            if (kind === 'block') selectedBlocks.clear();
+            else selectedEmps.clear();
+            renderMultiOptions(kind);
+            updateMultiTriggerTexts();
+            applyFilterAndSort();
+        }
+
+        function updateMultiTriggerTexts() {
+            const blockText = document.getElementById('block-trigger-text');
+            const empText = document.getElementById('emp-trigger-text');
+
+            blockText.textContent = selectedBlocks.size
+                ? `Đã chọn ${selectedBlocks.size} Block`
+                : 'Tất cả Block';
+            blockText.className = selectedBlocks.size
+                ? 'truncate text-blue-700 font-medium'
+                : 'truncate text-slate-600';
+
+            empText.textContent = selectedEmps.size
+                ? `Đã chọn ${selectedEmps.size} nhân sự`
+                : 'Tất cả nhân sự';
+            empText.className = selectedEmps.size
+                ? 'truncate text-blue-700 font-medium'
+                : 'truncate text-slate-600';
+        }
+
+        function renderSelectedChips() {
+            const container = document.getElementById('selected-chips');
+            const chips = [];
+
+            selectedBlocks.forEach(val => {
+                chips.push(`
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200">
+                        <span>Block: ${escapeHtml(val)}</span>
+                        <button type="button" onclick="toggleMultiValue('block', '${escapeJs(val)}', false); renderMultiOptions('block');" class="font-bold hover:text-blue-900">×</button>
+                    </span>
+                `);
+            });
+
+            selectedEmps.forEach(val => {
+                chips.push(`
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span>NV: ${escapeHtml(val)}</span>
+                        <button type="button" onclick="toggleMultiValue('emp', '${escapeJs(val)}', false); renderMultiOptions('emp');" class="font-bold hover:text-indigo-900">×</button>
+                    </span>
+                `);
+            });
+
+            container.innerHTML = chips.join('');
+        }
+
+        function clearAllFilters() {
+            selectedBlocks.clear();
+            selectedEmps.clear();
+            document.getElementById('block-option-search').value = '';
+            document.getElementById('emp-option-search').value = '';
+            document.getElementById('create-date-from').value = '';
+            document.getElementById('create-date-to').value = '';
+            document.getElementById('schedule-date-from').value = '';
+            document.getElementById('schedule-date-to').value = '';
+            document.getElementById('create-include-empty').checked = true;
+            document.getElementById('schedule-include-empty').checked = true;
+            renderMultiOptions('block');
+            renderMultiOptions('emp');
+            updateMultiTriggerTexts();
             applyFilterAndSort();
         }
 
@@ -523,6 +839,7 @@
                     document.getElementById('total-cols').textContent = headers.length;
                     document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('vi-VN');
 
+                    buildMultiFilterOptions();
                     renderColumnManager();
                     renderRecent3hSection();
                     applyFilterAndSort();
@@ -546,11 +863,6 @@
             return isNaN(num) ? null : num;
         }
 
-        function clearSearch() {
-            document.getElementById('search-input').value = '';
-            applyFilterAndSort();
-        }
-
         function toggleSort(col) {
             if (resizeState) return;
             if (sortKey === col) {
@@ -563,14 +875,27 @@
         }
 
         function applyFilterAndSort() {
-            const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
             const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
             const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
+            const schedCols = getScheduleColumns();
+
+            const createFromMs = inputDateToDayStartMs(document.getElementById('create-date-from').value);
+            const createToMs = inputDateToDayStartMs(document.getElementById('create-date-to').value);
+            const createEmpty = document.getElementById('create-include-empty').checked;
+
+            const schedFromMs = inputDateToDayStartMs(document.getElementById('schedule-date-from').value);
+            const schedToMs = inputDateToDayStartMs(document.getElementById('schedule-date-to').value);
+            const schedEmpty = document.getElementById('schedule-include-empty').checked;
 
             filteredData = rawData.filter(row => {
                 if (only3hFilter && !(isCreatedWithin3Hours(row, createCol) && isNetTask(row, taskCol))) return false;
-                if (!query) return true;
-                return headers.some(h => String(row[h] || '').toLowerCase().includes(query));
+                if (selectedBlocks.size && blockCol && !selectedBlocks.has(String(row[blockCol] || '').trim())) return false;
+                if (selectedEmps.size && empCol && !selectedEmps.has(String(row[empCol] || '').trim())) return false;
+                if (createCol && !matchSingleDateRange(row[createCol], createFromMs, createToMs, createEmpty)) return false;
+                if (!matchScheduleRange(row, schedCols, schedFromMs, schedToMs, schedEmpty)) return false;
+                return true;
             });
 
             if (sortKey && !hiddenCols.has(sortKey)) {
@@ -587,6 +912,17 @@
                 });
             }
 
+            const activeParts = [];
+            if (selectedBlocks.size) activeParts.push(`${selectedBlocks.size} Block`);
+            if (selectedEmps.size) activeParts.push(`${selectedEmps.size} nhân sự`);
+            if (createFromMs !== null || createToMs !== null) activeParts.push('lọc ngày tạo');
+            if (schedFromMs !== null || schedToMs !== null) activeParts.push('lọc lịch hẹn');
+            if (only3hFilter) activeParts.push('3h NET');
+            document.getElementById('filter-summary').textContent = activeParts.length
+                ? `Đang lọc: ${activeParts.join(' • ')}`
+                : 'Đang hiển thị tất cả dữ liệu';
+
+            renderSelectedChips();
             document.getElementById('total-rows').textContent = filteredData.length;
             renderHeader();
             renderBody();
