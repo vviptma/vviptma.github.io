@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DataTracker Dashboard (12 Cột - Lọc Đa Cột)</title>
+    <title>DataTracker Dashboard (12 Cột - Ẩn/Xóa Cột)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
@@ -15,17 +15,42 @@
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
-                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Lọc theo từng cột, AccountEmp &amp; ngày hẹn Xanh/Đỏ</p>
+                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Kéo-thả, ẩn/xóa cột • Lọc &amp; sort</p>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
                     Đang tải dữ liệu...
                 </span>
+                <button onclick="toggleColumnManager()" class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg transition">
+                    Quản lý cột (<span id="visible-col-count">12</span>/12)
+                </button>
+                <button onclick="resetColumnLayout()" class="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg transition">
+                    Đặt lại cột
+                </button>
                 <button onclick="fetchSheetData()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow transition">
                     Làm mới
                 </button>
             </div>
         </header>
+
+        <!-- Panel Ẩn / Hiện / Khôi phục cột -->
+        <div id="column-manager" class="hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-800">Ẩn / Hiện / Xóa cột</h3>
+                    <p class="text-xs text-slate-500">Bỏ tick để ẩn cột (vẫn giữ dữ liệu để khôi phục); bấm <strong>Xóa</strong> để loại bỏ cột khỏi layout hiện tại.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="showAllActiveColumns()" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700">
+                        Hiện tất cả
+                    </button>
+                    <button onclick="restoreRemovedColumns()" class="px-2.5 py-1 text-xs bg-blue-50 hover:bg-blue-100 rounded-md text-blue-700 font-medium">
+                        Khôi phục cột đã xóa
+                    </button>
+                </div>
+            </div>
+            <div id="column-manager-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+        </div>
 
         <!-- KPI -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
@@ -118,7 +143,7 @@
             </div>
         </div>
 
-        <!-- Bộ lọc chọn theo từng cột (12 cột) -->
+        <!-- Bộ lọc chọn theo từng cột -->
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 mb-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <h3 class="text-sm font-semibold text-slate-800">Lọc theo từng cột</h3>
@@ -129,8 +154,12 @@
             <div id="column-filters" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
         </div>
 
-        <!-- Bảng 12 cột -->
+        <!-- Bảng dữ liệu -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-100 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                <span>Kéo-thả đổi vị trí • <strong>←/→</strong> dời cột • <strong>Ẩn</strong> tạm giấu • <strong>×</strong> xóa cột khỏi bảng.</span>
+                <span id="layout-saved-hint" class="text-emerald-700 font-medium"></span>
+            </div>
             <div class="overflow-x-auto max-h-[540px]">
                 <table class="w-full text-left border-collapse">
                     <thead id="table-head" class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider sticky top-0 z-10"></thead>
@@ -144,8 +173,9 @@
         const SHEET_ID = '1sRV26AVwaJe_eiTxXlZ9nacba3X-gKM92LEOkp3PHQk';
         const SHEET_NAME = 'DataTracker';
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
+        const LAYOUT_KEY = 'datatracker_column_layout_v2';
 
-        const COLUMNS = [
+        const DEFAULT_COLUMNS = [
             'BlockName',
             'CreateDate',
             'Contract',
@@ -160,7 +190,6 @@
             'District'
         ];
 
-        // Cột ít giá trị trùng lặp -> ưu tiên dropdown chọn nhanh; cột nhiều giá trị -> cho phép nhập từ khóa hoặc chọn từ datalist
         const SELECT_PREFERRED_COLS = new Set([
             'BlockName',
             'TimeZoneBlue',
@@ -170,15 +199,172 @@
             'District'
         ]);
 
+        function loadLayout() {
+            const fallback = {
+                order: [...DEFAULT_COLUMNS],
+                hidden: [],
+                removed: []
+            };
+            try {
+                const raw = localStorage.getItem(LAYOUT_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                const known = new Set(DEFAULT_COLUMNS);
+                const removed = Array.isArray(parsed.removed) ? parsed.removed.filter(c => known.has(c)) : [];
+                const removedSet = new Set(removed);
+                const rawOrder = Array.isArray(parsed.order) ? parsed.order.filter(c => known.has(c) && !removedSet.has(c)) : [];
+                const missing = DEFAULT_COLUMNS.filter(c => !rawOrder.includes(c) && !removedSet.has(c));
+                const order = [...rawOrder, ...missing];
+                const hidden = Array.isArray(parsed.hidden) ? parsed.hidden.filter(c => order.includes(c)) : [];
+                return { order, hidden, removed };
+            } catch {
+                return fallback;
+            }
+        }
+
+        let layout = loadLayout();
+        let hiddenSet = new Set(layout.hidden);
+        let removedSet = new Set(layout.removed);
+        let columnsOrder = [...layout.order];
+
+        let draggedCol = null;
         let rawData = [];
+        let filteredCache = [];
         let columnFilters = {};
         let sortKey = 'AccountEmp';
         let sortAsc = true;
         let chartInstance = null;
 
+        function getVisibleColumns() {
+            return columnsOrder.filter(c => !removedSet.has(c) && !hiddenSet.has(c));
+        }
+
+        function saveLayout(showHint = true) {
+            try {
+                const payload = {
+                    order: [...columnsOrder],
+                    hidden: [...hiddenSet],
+                    removed: [...removedSet]
+                };
+                localStorage.setItem(LAYOUT_KEY, JSON.stringify(payload));
+                if (showHint) {
+                    const hint = document.getElementById('layout-saved-hint');
+                    hint.textContent = 'Đã lưu cấu hình cột';
+                    setTimeout(() => { hint.textContent = ''; }, 1800);
+                }
+            } catch {}
+        }
+
+        function toggleColumnManager() {
+            document.getElementById('column-manager').classList.toggle('hidden');
+        }
+
+        function renderColumnManager() {
+            const visibleCols = getVisibleColumns();
+            document.getElementById('visible-col-count').textContent = visibleCols.length;
+
+            const container = document.getElementById('column-manager-list');
+            container.innerHTML = DEFAULT_COLUMNS.map(col => {
+                const isRemoved = removedSet.has(col);
+                const isHidden = hiddenSet.has(col);
+                if (isRemoved) {
+                    return `
+                        <div class="flex items-center justify-between px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
+                            <span class="line-through truncate">${col}</span>
+                            <button onclick="restoreColumn('${col}')" class="ml-2 text-blue-600 hover:underline font-medium shrink-0">Khôi phục</button>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs">
+                        <label class="flex items-center gap-2 cursor-pointer truncate">
+                            <input type="checkbox" ${isHidden ? '' : 'checked'} onchange="toggleHideColumn('${col}', this.checked)" class="rounded border-slate-300">
+                            <span class="${isHidden ? 'text-slate-400' : 'text-slate-700 font-medium'} truncate">${col}</span>
+                        </label>
+                        <button onclick="removeColumn('${col}')" title="Xóa cột khỏi bảng"
+                                class="ml-2 px-1.5 py-0.5 rounded text-rose-600 hover:bg-rose-50 font-semibold shrink-0">×</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleHideColumn(col, isVisible) {
+            if (isVisible) hiddenSet.delete(col);
+            else hiddenSet.add(col);
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function removeColumn(col) {
+            removedSet.add(col);
+            hiddenSet.delete(col);
+            columnsOrder = columnsOrder.filter(c => c !== col);
+            delete columnFilters[col];
+            if (sortKey === col) sortKey = getVisibleColumns()[0] || null;
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function restoreColumn(col) {
+            removedSet.delete(col);
+            hiddenSet.delete(col);
+            if (!columnsOrder.includes(col)) columnsOrder.push(col);
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function showAllActiveColumns() {
+            hiddenSet.clear();
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function restoreRemovedColumns() {
+            removedSet.clear();
+            hiddenSet.clear();
+            columnsOrder = [...DEFAULT_COLUMNS];
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function resetColumnLayout() {
+            removedSet.clear();
+            hiddenSet.clear();
+            columnsOrder = [...DEFAULT_COLUMNS];
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function syncColumnViews() {
+            renderColumnManager();
+            initColumnFiltersUI();
+            populateColumnFilterOptions(rawData);
+            renderHeader();
+            renderBody(filteredCache);
+        }
+
+        function moveColumn(col, delta) {
+            const visible = getVisibleColumns();
+            const idx = visible.indexOf(col);
+            const target = idx + delta;
+            if (idx < 0 || target < 0 || target >= visible.length) return;
+            const neighbor = visible[target];
+
+            const next = [...columnsOrder];
+            const fromPos = next.indexOf(col);
+            next.splice(fromPos, 1);
+            const toPos = next.indexOf(neighbor);
+            next.splice(delta > 0 ? toPos + 1 : toPos, 0, col);
+            columnsOrder = next;
+            saveLayout(true);
+            syncColumnViews();
+        }
+
         function initColumnFiltersUI() {
+            const visibleCols = getVisibleColumns();
             const container = document.getElementById('column-filters');
-            container.innerHTML = COLUMNS.map(col => {
+            container.innerHTML = visibleCols.map(col => {
+                const currentVal = columnFilters[col] || '';
                 if (SELECT_PREFERRED_COLS.has(col)) {
                     return `
                         <div>
@@ -193,7 +379,7 @@
                 return `
                     <div>
                         <label for="filter-${col}" class="block text-[11px] font-medium text-slate-600 mb-1">${col}</label>
-                        <input type="text" id="filter-${col}" list="datalist-${col}"
+                        <input type="text" id="filter-${col}" list="datalist-${col}" value="${escapeHtml(currentVal)}"
                                oninput="onColumnFilterChange('${col}', this.value)"
                                placeholder="Lọc ${col}..."
                                class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -204,7 +390,7 @@
         }
 
         function populateColumnFilterOptions(data) {
-            COLUMNS.forEach(col => {
+            getVisibleColumns().forEach(col => {
                 const uniqueVals = [...new Set(data.map(r => r[col]).filter(Boolean))]
                     .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }));
                 const currentVal = columnFilters[col] || '';
@@ -253,7 +439,7 @@
                 complete: function(results) {
                     rawData = (results.data || []).map(row => {
                         const obj = {};
-                        COLUMNS.forEach(col => {
+                        DEFAULT_COLUMNS.forEach(col => {
                             obj[col] = row[col] !== undefined ? String(row[col]).trim() : '';
                         });
                         return obj;
@@ -334,7 +520,7 @@
         function clearColumnFilters() {
             columnFilters = {};
             document.getElementById('emp-search').value = '';
-            COLUMNS.forEach(col => {
+            DEFAULT_COLUMNS.forEach(col => {
                 const el = document.getElementById(`filter-${col}`);
                 if (el) el.value = '';
             });
@@ -377,7 +563,8 @@
             const redTo = document.getElementById('red-to').value;
             const redEmpty = document.getElementById('red-include-empty').checked;
 
-            const activeCols = Object.entries(columnFilters).filter(([, v]) => String(v).trim() !== '');
+            const activeCols = Object.entries(columnFilters)
+                .filter(([col, v]) => !removedSet.has(col) && String(v).trim() !== '');
             document.getElementById('active-filter-count').textContent = `${activeCols.length} bộ lọc cột`;
 
             let filtered = rawData.filter(row => {
@@ -399,7 +586,7 @@
                 return true;
             });
 
-            if (sortKey) {
+            if (sortKey && !removedSet.has(sortKey)) {
                 filtered.sort((a, b) => {
                     const va = a[sortKey] || '';
                     const vb = b[sortKey] || '';
@@ -417,7 +604,9 @@
                 });
             }
 
+            filteredCache = filtered;
             updateKPIs(filtered);
+            renderColumnManager();
             renderHeader();
             renderBody(filtered);
             renderEmpChart(filtered);
@@ -430,30 +619,101 @@
         }
 
         function renderHeader() {
+            const visibleCols = getVisibleColumns();
             const thead = document.getElementById('table-head');
-            thead.innerHTML = `<tr>${COLUMNS.map(col => {
+            thead.innerHTML = `<tr>${visibleCols.map((col, idx) => {
                 const isSorted = sortKey === col;
                 const arrow = isSorted ? (sortAsc ? ' ▲' : ' ▼') : ' ⇅';
                 const hasFilter = Boolean(columnFilters[col]);
+                const canLeft = idx > 0;
+                const canRight = idx < visibleCols.length - 1;
                 return `
-                    <th onclick="toggleSort('${col}')"
-                        class="px-4 py-3 font-semibold whitespace-nowrap cursor-pointer select-none hover:bg-slate-200 transition ${hasFilter ? 'bg-blue-50 text-blue-900' : ''}">
-                        ${col}<span class="text-slate-400 text-[10px]">${arrow}</span>
+                    <th draggable="true"
+                        data-col="${col}"
+                        ondragstart="onColDragStart(event, '${col}')"
+                        ondragover="onColDragOver(event)"
+                        ondragleave="onColDragLeave(event)"
+                        ondrop="onColDrop(event, '${col}')"
+                        ondragend="onColDragEnd()"
+                        class="px-3.5 py-2.5 font-semibold whitespace-nowrap select-none hover:bg-slate-200 transition ${hasFilter ? 'bg-blue-50 text-blue-900' : ''}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span onclick="toggleSort('${col}')" class="cursor-pointer flex items-center gap-1">
+                                <span>${col}</span>
+                                <span class="text-slate-400 text-[10px]">${arrow}</span>
+                            </span>
+                            <span class="inline-flex items-center gap-0.5 text-[10px]">
+                                <button type="button" onclick="event.stopPropagation(); moveColumn('${col}', -1)" ${canLeft ? '' : 'disabled'}
+                                        title="Chuyển sang trái"
+                                        class="px-1 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">←</button>
+                                <button type="button" onclick="event.stopPropagation(); moveColumn('${col}', 1)" ${canRight ? '' : 'disabled'}
+                                        title="Chuyển sang phải"
+                                        class="px-1 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">→</button>
+                                <button type="button" onclick="event.stopPropagation(); toggleHideColumn('${col}', false)"
+                                        title="Ẩn cột"
+                                        class="px-1.5 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 hover:bg-amber-50 hover:text-amber-800">Ẩn</button>
+                                <button type="button" onclick="event.stopPropagation(); removeColumn('${col}')"
+                                        title="Xóa cột khỏi bảng"
+                                        class="px-1.5 py-0.5 rounded bg-white/80 border border-slate-300 text-rose-600 hover:bg-rose-50 font-semibold">×</button>
+                            </span>
+                        </div>
                     </th>
                 `;
             }).join('')}</tr>`;
         }
 
+        function onColDragStart(e, col) {
+            draggedCol = col;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', col);
+            e.currentTarget.classList.add('opacity-60');
+        }
+
+        function onColDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
+        }
+
+        function onColDragLeave(e) {
+            e.currentTarget.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
+        }
+
+        function onColDrop(e, targetCol) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
+            const sourceCol = draggedCol || e.dataTransfer.getData('text/plain');
+            if (!sourceCol || sourceCol === targetCol) return;
+
+            const next = columnsOrder.filter(c => c !== sourceCol);
+            const targetIdx = next.indexOf(targetCol);
+            next.splice(targetIdx, 0, sourceCol);
+            columnsOrder = next;
+            saveLayout(true);
+            syncColumnViews();
+        }
+
+        function onColDragEnd() {
+            draggedCol = null;
+            document.querySelectorAll('#table-head th').forEach(th => {
+                th.classList.remove('opacity-60', 'ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
+            });
+        }
+
         function renderBody(data) {
+            const visibleCols = getVisibleColumns();
             const tbody = document.getElementById('table-body');
+            if (!visibleCols.length) {
+                tbody.innerHTML = `<tr><td class="px-6 py-8 text-center text-slate-400">Không có cột nào đang hiển thị. Bấm <strong>Quản lý cột</strong> hoặc <strong>Đặt lại cột</strong>.</td></tr>`;
+                return;
+            }
             if (!data.length) {
-                tbody.innerHTML = `<tr><td colspan="${COLUMNS.length}" class="px-6 py-8 text-center text-slate-400">Không có dữ liệu phù hợp</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${visibleCols.length}" class="px-6 py-8 text-center text-slate-400">Không có dữ liệu phù hợp</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = data.map(row => `
                 <tr class="hover:bg-slate-50">
-                    ${COLUMNS.map(col => `<td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(row[col])}</td>`).join('')}
+                    ${visibleCols.map(col => `<td class="px-3.5 py-2.5 whitespace-nowrap">${escapeHtml(row[col])}</td>`).join('')}
                 </tr>
             `).join('');
         }
@@ -500,6 +760,7 @@
                 .replace(/"/g, '&quot;');
         }
 
+        renderColumnManager();
         initColumnFiltersUI();
         fetchSheetData();
     </script>
