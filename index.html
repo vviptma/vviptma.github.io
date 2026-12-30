@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DataTracker Dashboard (12 Cột)</title>
+    <title>DataTracker Dashboard (12 Cột - Lọc Đa Cột)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
@@ -15,7 +15,7 @@
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
-                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Lọc AccountEmp &amp; ngày hẹn Xanh/Đỏ</p>
+                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Lọc theo từng cột, AccountEmp &amp; ngày hẹn Xanh/Đỏ</p>
             </div>
             <div class="flex items-center gap-3">
                 <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
@@ -48,7 +48,7 @@
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 space-y-4">
                 <div>
                     <label for="emp-search" class="block text-sm font-semibold text-slate-800 mb-1.5">
-                        Tìm kiếm theo AccountEmp
+                        Tìm kiếm nhanh theo AccountEmp
                     </label>
                     <input type="text" id="emp-search" list="emp-list" oninput="applyFiltersAndSort()"
                            placeholder="VD: QBHTI.HUNGNT38..."
@@ -106,7 +106,7 @@
                     <button onclick="clearAllFilters()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition">
                         Xóa tất cả bộ lọc
                     </button>
-                    <span class="text-[11px] text-slate-400">Bấm tiêu đề để sort</span>
+                    <span id="active-filter-count" class="text-[11px] text-slate-500">0 bộ lọc cột</span>
                 </div>
             </div>
 
@@ -116,6 +116,17 @@
                     <canvas id="empChart"></canvas>
                 </div>
             </div>
+        </div>
+
+        <!-- Bộ lọc chọn theo từng cột (12 cột) -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm font-semibold text-slate-800">Lọc theo từng cột</h3>
+                <button onclick="clearColumnFilters()" class="text-xs text-blue-600 hover:underline self-start sm:self-auto">
+                    Xóa lọc các cột
+                </button>
+            </div>
+            <div id="column-filters" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
         </div>
 
         <!-- Bảng 12 cột -->
@@ -149,10 +160,86 @@
             'District'
         ];
 
+        // Cột ít giá trị trùng lặp -> ưu tiên dropdown chọn nhanh; cột nhiều giá trị -> cho phép nhập từ khóa hoặc chọn từ datalist
+        const SELECT_PREFERRED_COLS = new Set([
+            'BlockName',
+            'TimeZoneBlue',
+            'TimeZoneRed',
+            'ExchangeTypeDesc',
+            'CreateBy',
+            'District'
+        ]);
+
         let rawData = [];
+        let columnFilters = {};
         let sortKey = 'AccountEmp';
         let sortAsc = true;
         let chartInstance = null;
+
+        function initColumnFiltersUI() {
+            const container = document.getElementById('column-filters');
+            container.innerHTML = COLUMNS.map(col => {
+                if (SELECT_PREFERRED_COLS.has(col)) {
+                    return `
+                        <div>
+                            <label for="filter-${col}" class="block text-[11px] font-medium text-slate-600 mb-1">${col}</label>
+                            <select id="filter-${col}" onchange="onColumnFilterChange('${col}', this.value)"
+                                    class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Tất cả</option>
+                            </select>
+                        </div>
+                    `;
+                }
+                return `
+                    <div>
+                        <label for="filter-${col}" class="block text-[11px] font-medium text-slate-600 mb-1">${col}</label>
+                        <input type="text" id="filter-${col}" list="datalist-${col}"
+                               oninput="onColumnFilterChange('${col}', this.value)"
+                               placeholder="Lọc ${col}..."
+                               class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <datalist id="datalist-${col}"></datalist>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function populateColumnFilterOptions(data) {
+            COLUMNS.forEach(col => {
+                const uniqueVals = [...new Set(data.map(r => r[col]).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }));
+                const currentVal = columnFilters[col] || '';
+
+                if (SELECT_PREFERRED_COLS.has(col)) {
+                    const sel = document.getElementById(`filter-${col}`);
+                    if (!sel) return;
+                    const options = ['<option value="">Tất cả</option>']
+                        .concat(uniqueVals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`));
+                    if (currentVal && !uniqueVals.includes(currentVal)) {
+                        options.push(`<option value="${escapeHtml(currentVal)}">${escapeHtml(currentVal)}</option>`);
+                    }
+                    sel.innerHTML = options.join('');
+                    sel.value = currentVal;
+                } else {
+                    const dl = document.getElementById(`datalist-${col}`);
+                    if (dl) {
+                        dl.innerHTML = uniqueVals.slice(0, 200).map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
+                    }
+                }
+            });
+        }
+
+        function onColumnFilterChange(col, value) {
+            const trimmed = String(value || '').trim();
+            if (trimmed) {
+                columnFilters[col] = trimmed;
+            } else {
+                delete columnFilters[col];
+            }
+            if (col === 'AccountEmp') {
+                document.getElementById('emp-search').value = trimmed;
+            }
+            applyFiltersAndSort();
+        }
 
         function fetchSheetData() {
             const badge = document.getElementById('status-badge');
@@ -173,6 +260,7 @@
                     });
 
                     populateEmpDatalist(rawData);
+                    populateColumnFilterOptions(rawData);
                     document.getElementById('kpi-time').textContent = new Date().toLocaleTimeString('vi-VN');
                     applyFiltersAndSort();
 
@@ -192,18 +280,15 @@
             dl.innerHTML = uniqueEmps.map(emp => `<option value="${escapeHtml(emp)}"></option>`).join('');
         }
 
-        // Trả về timestamp đầu ngày (00:00:00 local) để so sánh theo YYYY-MM-DD
         function parseDateToDayStart(val) {
             if (!val) return null;
             const s = String(val).trim();
 
-            // Dạng DD/MM/YYYY hoặc DD-MM-YYYY (kèm giờ tùy chọn)
             const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+.*)?$/);
             if (dmy) {
                 const p1 = parseInt(dmy[1], 10);
                 const p2 = parseInt(dmy[2], 10);
                 const year = parseInt(dmy[3], 10);
-                // Nếu phần đầu > 12 chắc chắn là DD/MM/YYYY; mặc định Sheet thường là MM/DD/YYYY như 12/30/2026
                 let month = p1;
                 let day = p2;
                 if (p1 > 12 && p2 <= 12) {
@@ -214,7 +299,6 @@
                 return isNaN(dt.getTime()) ? null : dt.getTime();
             }
 
-            // Dạng YYYY-MM-DD hoặc ISO
             const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
             if (ymd) {
                 const dt = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
@@ -237,7 +321,6 @@
             const fromTs = inputDateToDayStart(fromInput);
             const toTs = inputDateToDayStart(toInput);
 
-            // Không chọn khoảng ngày nào -> không lọc cột này
             if (fromTs === null && toTs === null) return true;
 
             const rowTs = parseDateToDayStart(rawVal);
@@ -248,15 +331,24 @@
             return true;
         }
 
-        function clearAllFilters() {
+        function clearColumnFilters() {
+            columnFilters = {};
             document.getElementById('emp-search').value = '';
+            COLUMNS.forEach(col => {
+                const el = document.getElementById(`filter-${col}`);
+                if (el) el.value = '';
+            });
+            applyFiltersAndSort();
+        }
+
+        function clearAllFilters() {
             document.getElementById('blue-from').value = '';
             document.getElementById('blue-to').value = '';
             document.getElementById('red-from').value = '';
             document.getElementById('red-to').value = '';
             document.getElementById('blue-include-empty').checked = true;
             document.getElementById('red-include-empty').checked = true;
-            applyFiltersAndSort();
+            clearColumnFilters();
         }
 
         function toggleSort(col) {
@@ -270,7 +362,13 @@
         }
 
         function applyFiltersAndSort() {
-            const empQuery = (document.getElementById('emp-search').value || '').trim().toLowerCase();
+            const empQuick = (document.getElementById('emp-search').value || '').trim().toLowerCase();
+            if (empQuick) {
+                columnFilters.AccountEmp = document.getElementById('emp-search').value.trim();
+            } else if (!document.getElementById('filter-AccountEmp')?.value?.trim()) {
+                delete columnFilters.AccountEmp;
+            }
+
             const blueFrom = document.getElementById('blue-from').value;
             const blueTo = document.getElementById('blue-to').value;
             const blueEmpty = document.getElementById('blue-include-empty').checked;
@@ -279,9 +377,18 @@
             const redTo = document.getElementById('red-to').value;
             const redEmpty = document.getElementById('red-include-empty').checked;
 
+            const activeCols = Object.entries(columnFilters).filter(([, v]) => String(v).trim() !== '');
+            document.getElementById('active-filter-count').textContent = `${activeCols.length} bộ lọc cột`;
+
             let filtered = rawData.filter(row => {
-                if (empQuery && !(row.AccountEmp || '').toLowerCase().includes(empQuery)) {
-                    return false;
+                for (const [col, filterVal] of activeCols) {
+                    const cell = String(row[col] || '');
+                    const needle = String(filterVal).trim().toLowerCase();
+                    if (SELECT_PREFERRED_COLS.has(col)) {
+                        if (cell.toLowerCase() !== needle) return false;
+                    } else {
+                        if (!cell.toLowerCase().includes(needle)) return false;
+                    }
                 }
                 if (!matchDateRange(row.AppointmentDateBlue, blueFrom, blueTo, blueEmpty)) {
                     return false;
@@ -327,9 +434,10 @@
             thead.innerHTML = `<tr>${COLUMNS.map(col => {
                 const isSorted = sortKey === col;
                 const arrow = isSorted ? (sortAsc ? ' ▲' : ' ▼') : ' ⇅';
+                const hasFilter = Boolean(columnFilters[col]);
                 return `
                     <th onclick="toggleSort('${col}')"
-                        class="px-4 py-3 font-semibold whitespace-nowrap cursor-pointer select-none hover:bg-slate-200 transition">
+                        class="px-4 py-3 font-semibold whitespace-nowrap cursor-pointer select-none hover:bg-slate-200 transition ${hasFilter ? 'bg-blue-50 text-blue-900' : ''}">
                         ${col}<span class="text-slate-400 text-[10px]">${arrow}</span>
                     </th>
                 `;
@@ -392,6 +500,7 @@
                 .replace(/"/g, '&quot;');
         }
 
+        initColumnFiltersUI();
         fetchSheetData();
     </script>
 </body>
