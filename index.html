@@ -79,7 +79,7 @@
         </div>
 
         <!-- Thẻ thống kê (KPI Cards) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
                 <p class="text-sm text-slate-500 font-medium">Tổng số dòng hiển thị</p>
                 <h2 id="total-rows" class="text-3xl font-bold text-slate-900 mt-1">0</h2>
@@ -87,6 +87,10 @@
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
                 <p class="text-sm text-slate-500 font-medium">Hợp đồng NET mới (≤ 3 giờ)</p>
                 <h2 id="recent-3h-count" class="text-3xl font-bold text-blue-600 mt-1">0</h2>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Sắp tới lịch (~1 giờ)</p>
+                <h2 id="upcoming-1h-count" class="text-3xl font-bold text-amber-600 mt-1">0</h2>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
                 <p class="text-sm text-slate-500 font-medium">Tổng số cột</p>
@@ -127,7 +131,37 @@
             </div>
         </div>
 
-        <!-- Tìm kiếm nâng cao (thay thế Tìm kiếm nhanh) -->
+        <!-- Hợp đồng sắp tới lịch khoảng 1 tiếng nữa -->
+        <div class="bg-white rounded-xl shadow-sm border border-amber-100 overflow-hidden mb-6">
+            <div class="px-6 py-4 bg-amber-50/70 border-b border-amber-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">Hợp đồng sắp tới lịch (~1 giờ nữa)</h3>
+                    <p id="upcoming-1h-meta" class="text-xs text-slate-500 mt-0.5">Đang chờ dữ liệu lịch hẹn...</p>
+                </div>
+                <button id="toggle-1h-filter-btn" onclick="toggleOnly1hFilter()"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-amber-200 bg-white text-amber-800 hover:bg-amber-50 transition">
+                    Chỉ lọc bảng dưới theo sắp tới lịch (~1h)
+                </button>
+            </div>
+            <div class="overflow-x-auto max-h-[260px]">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 z-10">
+                        <tr>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Hợp đồng</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Loại lịch</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lịch hẹn</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Còn khoảng</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Nhân sự / Block</th>
+                        </tr>
+                    </thead>
+                    <tbody id="upcoming-1h-body" class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Bộ lọc & tìm kiếm -->
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 mb-6">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
@@ -251,6 +285,7 @@
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
         const LAYOUT_STORAGE_KEY = 'sumdata_column_layout_v3';
         const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
+        const UPCOMING_WINDOW_MS = 90 * 60 * 1000; // Khoảng ~1 giờ tới (0 -> 90 phút để bắt cả khung giờ gần 1h)
 
         // Các cột ẩn mặc định (khớp linh hoạt theo tên chuẩn hóa)
         const DEFAULT_HIDDEN_TARGETS = new Set([
@@ -278,6 +313,7 @@
         let columnWidths = {};
         let filteredData = [];
         let only3hFilter = false;
+        let only1hFilter = false;
         let sortKey = '';
         let sortAsc = true;
         let draggedCol = null;
@@ -358,7 +394,7 @@
             return parts.join(' • ') || '—';
         }
 
-        function parseDateToDayStartMs(val) {
+        function parseDateToDayParts(val) {
             if (!val) return null;
             const s = String(val).trim();
             if (!s) return null;
@@ -374,19 +410,154 @@
                     day = p1;
                     month = p2;
                 }
-                const dt = new Date(year, month - 1, day);
-                return isNaN(dt.getTime()) ? null : dt.getTime();
+                return { year, month, day };
             }
 
             const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
             if (ymd) {
-                const dt = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
-                return isNaN(dt.getTime()) ? null : dt.getTime();
+                return {
+                    year: parseInt(ymd[1], 10),
+                    month: parseInt(ymd[2], 10),
+                    day: parseInt(ymd[3], 10)
+                };
             }
 
             const dt = new Date(s);
             if (isNaN(dt.getTime())) return null;
-            return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+            return { year: dt.getFullYear(), month: dt.getMonth() + 1, day: dt.getDate() };
+        }
+
+        function parseDateToDayStartMs(val) {
+            const p = parseDateToDayParts(val);
+            if (!p) return null;
+            const dt = new Date(p.year, p.month - 1, p.day);
+            return isNaN(dt.getTime()) ? null : dt.getTime();
+        }
+
+        function parseSlotStartMinutes(slotStr) {
+            if (!slotStr) return null;
+            const s = String(slotStr).trim();
+            // Dạng "08:00 - 10:00", "8h-10h", "08:30", "14h30"
+            const rangeMatch = s.match(/(\d{1,2})\s*(?:[:hH]\s*(\d{1,2}))?\s*(?:-|–|to|~)/);
+            if (rangeMatch) {
+                const h = parseInt(rangeMatch[1], 10);
+                const m = parseInt(rangeMatch[2] || '0', 10);
+                if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return h * 60 + m;
+            }
+            const singleMatch = s.match(/(\d{1,2})\s*[:hH]\s*(\d{1,2})?/);
+            if (singleMatch) {
+                const h = parseInt(singleMatch[1], 10);
+                const m = parseInt(singleMatch[2] || '0', 10);
+                if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return h * 60 + m;
+            }
+            return null;
+        }
+
+        function extractUpcomingSchedules(row) {
+            const blueDateCol = findColumnByCandidates(['AppointmentDateBlue', 'Hẹn xanh', 'Hen xanh', 'HẹnTKXANH', 'HẸN NGÀY']);
+            const blueSlotCol = findColumnByCandidates(['TimeZoneBlue', 'Khung xanh', 'KhungTKXanh', 'HẸN GIỜ']);
+            const redDateCol = findColumnByCandidates(['AppointmentDateRed', 'Hẹn đỏ', 'Hen do', 'HẹnTKĐỎ']);
+            const redSlotCol = findColumnByCandidates(['TimeZoneRed', 'Khung đỏ', 'KhungTKĐỎ']);
+
+            const now = Date.now();
+            const entries = [];
+
+            const checkEntry = (label, dateVal, slotVal) => {
+                const parts = parseDateToDayParts(dateVal);
+                if (!parts) return;
+                const slotMins = parseSlotStartMinutes(slotVal);
+                const hour = slotMins !== null ? Math.floor(slotMins / 60) : 0;
+                const min = slotMins !== null ? slotMins % 60 : 0;
+                const dt = new Date(parts.year, parts.month - 1, parts.day, hour, min, 0);
+                const ts = dt.getTime();
+                if (isNaN(ts)) return;
+                const diff = ts - now;
+                if (diff >= -15 * 60 * 1000 && diff <= UPCOMING_WINDOW_MS) {
+                    entries.push({
+                        label,
+                        ts,
+                        diff,
+                        text: [String(dateVal || '').trim(), String(slotVal || '').trim()].filter(Boolean).join(' ')
+                    });
+                }
+            };
+
+            if (blueDateCol) checkEntry('Hẹn xanh', row[blueDateCol], blueSlotCol ? row[blueSlotCol] : '');
+            if (redDateCol) checkEntry('Hẹn đỏ', row[redDateCol], redSlotCol ? row[redSlotCol] : '');
+            return entries;
+        }
+
+        function formatRemaining(diffMs) {
+            const mins = Math.round(diffMs / 60000);
+            if (mins < 0) return `Đang tới (${Math.abs(mins)}p trước)`;
+            if (mins === 0) return 'Ngay bây giờ';
+            if (mins < 60) return `Còn ${mins} phút`;
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            return m ? `Còn ${h}h ${m}p` : `Còn ${h}h`;
+        }
+
+        function renderUpcoming1hSection() {
+            const contractCol = findColumnByCandidates(['Contract', 'Số HĐ', 'Hợp đồng']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
+            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
+
+            const tbody = document.getElementById('upcoming-1h-body');
+            const meta = document.getElementById('upcoming-1h-meta');
+
+            const items = [];
+            rawData.forEach(row => {
+                const matches = extractUpcomingSchedules(row);
+                matches.forEach(m => {
+                    items.push({ row, ...m });
+                });
+            });
+
+            items.sort((a, b) => a.ts - b.ts);
+
+            document.getElementById('upcoming-1h-count').textContent = items.length;
+            meta.textContent = `Cửa sổ 0–90 phút tới • Tìm thấy ${items.length} lịch hẹn`;
+
+            if (!items.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">Không có hợp đồng nào sắp tới lịch trong khoảng 1 giờ tới</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = items.map(item => {
+                const contract = contractCol ? (item.row[contractCol] || '—') : '—';
+                const emp = empCol ? (item.row[empCol] || '') : '';
+                const block = blockCol ? (item.row[blockCol] || '') : '';
+                const extra = [emp, block].filter(Boolean).join(' • ');
+                const badgeCls = item.label.includes('Đỏ')
+                    ? 'bg-red-100 text-red-800'
+                    : 'bg-sky-100 text-sky-800';
+                return `
+                    <tr class="hover:bg-amber-50/40 transition">
+                        <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(contract)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${escapeHtml(item.label)}</span>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(item.text)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">${escapeHtml(formatRemaining(item.diff))}</span>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(extra)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function toggleOnly1hFilter() {
+            only1hFilter = !only1hFilter;
+            const btn = document.getElementById('toggle-1h-filter-btn');
+            if (only1hFilter) {
+                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-amber-600 bg-amber-600 text-white hover:bg-amber-700 transition';
+                btn.textContent = 'Đang lọc sắp tới lịch ~1h (Bấm để bỏ)';
+            } else {
+                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-amber-200 bg-white text-amber-800 hover:bg-amber-50 transition';
+                btn.textContent = 'Chỉ lọc bảng dưới theo sắp tới lịch (~1h)';
+            }
+            applyFilterAndSort();
         }
 
         function inputDateToDayStartMs(inputVal) {
@@ -670,6 +841,12 @@
         function clearAllFilters() {
             selectedBlocks.clear();
             selectedEmps.clear();
+            only3hFilter = false;
+            only1hFilter = false;
+            document.getElementById('toggle-3h-filter-btn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
+            document.getElementById('toggle-3h-filter-btn').textContent = 'Chỉ lọc bảng dưới theo 3 giờ (NET)';
+            document.getElementById('toggle-1h-filter-btn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-amber-200 bg-white text-amber-800 hover:bg-amber-50 transition';
+            document.getElementById('toggle-1h-filter-btn').textContent = 'Chỉ lọc bảng dưới theo sắp tới lịch (~1h)';
             document.getElementById('block-option-search').value = '';
             document.getElementById('emp-option-search').value = '';
             document.getElementById('create-date-from').value = '';
@@ -842,6 +1019,7 @@
                     buildMultiFilterOptions();
                     renderColumnManager();
                     renderRecent3hSection();
+                    renderUpcoming1hSection();
                     applyFilterAndSort();
 
                     statusBadge.textContent = 'Đã kết nối thành công';
@@ -891,6 +1069,7 @@
 
             filteredData = rawData.filter(row => {
                 if (only3hFilter && !(isCreatedWithin3Hours(row, createCol) && isNetTask(row, taskCol))) return false;
+                if (only1hFilter && !extractUpcomingSchedules(row).length) return false;
                 if (selectedBlocks.size && blockCol && !selectedBlocks.has(String(row[blockCol] || '').trim())) return false;
                 if (selectedEmps.size && empCol && !selectedEmps.has(String(row[empCol] || '').trim())) return false;
                 if (createCol && !matchSingleDateRange(row[createCol], createFromMs, createToMs, createEmpty)) return false;
@@ -918,6 +1097,7 @@
             if (createFromMs !== null || createToMs !== null) activeParts.push('lọc ngày tạo');
             if (schedFromMs !== null || schedToMs !== null) activeParts.push('lọc lịch hẹn');
             if (only3hFilter) activeParts.push('3h NET');
+            if (only1hFilter) activeParts.push('sắp tới lịch ~1h');
             document.getElementById('filter-summary').textContent = activeParts.length
                 ? `Đang lọc: ${activeParts.join(' • ')}`
                 : 'Đang hiển thị tất cả dữ liệu';
