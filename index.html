@@ -3,220 +3,279 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DataTracker Dashboard</title>
-    <!-- Tailwind CSS cho giao diện -->
+    <title>DataTracker Dashboard (12 Cột)</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js cho biểu đồ -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- PapaParse để đọc CSV từ Google Sheets -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
 
     <div class="max-w-7xl mx-auto p-6">
         <!-- Header -->
-        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
             <div>
-                <h1 class="text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
-                <p class="text-slate-500 text-sm mt-1">Dữ liệu đồng bộ trực tiếp từ Google Sheets</p>
+                <h1 class="text-2xl md:text-3xl font-bold text-slate-900">DataTracker Dashboard</h1>
+                <p class="text-slate-500 text-sm mt-1">Tab: DataTracker • 12 cột • Sắp xếp &amp; tìm kiếm theo AccountEmp</p>
             </div>
             <div class="flex items-center gap-3">
                 <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
                     Đang tải dữ liệu...
                 </span>
                 <button onclick="fetchSheetData()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow transition">
-                    Làm mới dữ liệu
+                    Làm mới
                 </button>
             </div>
         </header>
 
-        <!-- Thẻ thống kê (KPI Cards) -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Tổng số dòng dữ liệu</p>
-                <h2 id="total-rows" class="text-3xl font-bold text-slate-900 mt-2">0</h2>
+        <!-- KPI -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500">Số dòng hiển thị</p>
+                <h2 id="kpi-rows" class="text-2xl font-bold text-slate-900 mt-1">0</h2>
             </div>
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Tổng số cột</p>
-                <h2 id="total-cols" class="text-3xl font-bold text-slate-900 mt-2">0</h2>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500">Số AccountEmp duy nhất</p>
+                <h2 id="kpi-emp" class="text-2xl font-bold text-slate-900 mt-1">0</h2>
             </div>
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Cập nhật lần cuối</p>
-                <h2 id="last-updated" class="text-xl font-semibold text-slate-900 mt-3">--:--:--</h2>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500">Cập nhật lần cuối</p>
+                <h2 id="kpi-time" class="text-lg font-semibold text-slate-900 mt-2">--:--:--</h2>
             </div>
         </div>
 
-        <!-- Khu vực Biểu đồ & Tìm kiếm -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-            <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                <h3 class="text-lg font-semibold text-slate-800 mb-4">Biểu đồ trực quan (Tự động theo cột)</h3>
-                <div class="relative h-64 w-full">
-                    <canvas id="myChart"></canvas>
-                </div>
-                <p class="text-xs text-slate-400 mt-2">*Biểu đồ tự động lấy cột đầu tiên làm nhãn và cột chứa số đầu tiên làm giá trị.</p>
-            </div>
-
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+        <!-- Tìm kiếm AccountEmp + Biểu đồ -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
                 <div>
-                    <h3 class="text-lg font-semibold text-slate-800 mb-4">Bộ lọc nhanh</h3>
-                    <label class="block text-sm text-slate-600 mb-2">Tìm kiếm trong bảng:</label>
-                    <input type="text" id="search-input" onkeyup="filterTable()" placeholder="Nhập từ khóa bất kỳ..." 
-                           class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <label for="emp-search" class="block text-sm font-semibold text-slate-800 mb-2">
+                        Tìm kiếm theo AccountEmp
+                    </label>
+                    <input type="text" id="emp-search" list="emp-list" oninput="applyFiltersAndSort()"
+                           placeholder="VD: QBHTI.HUNGNT38..."
+                           class="w-full px-3.5 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    <datalist id="emp-list"></datalist>
+                    <button onclick="clearEmpSearch()" class="mt-2.5 text-xs text-blue-600 hover:underline">
+                        Xóa bộ lọc AccountEmp
+                    </button>
                 </div>
-                <div class="mt-6 p-4 bg-blue-50 rounded-lg text-sm text-blue-800">
-                    <strong>Mẹo:</strong> Nếu bảng không hiển thị, hãy đảm bảo Google Sheet đã được bật quyền <em>"Bất kỳ ai có đường liên kết đều có thể xem"</em>.
+                <p class="text-xs text-slate-400 mt-4">
+                    Bấm vào tiêu đề cột trong bảng để sắp xếp tăng/giảm dần.
+                </p>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <h3 class="text-sm font-semibold text-slate-800 mb-3">Top 10 AccountEmp theo số lượng bản ghi</h3>
+                <div class="relative h-56 w-full">
+                    <canvas id="empChart"></canvas>
                 </div>
             </div>
         </div>
 
-        <!-- Bảng dữ liệu chi tiết -->
+        <!-- Bảng 12 cột -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-            <div class="p-6 border-b border-slate-100">
-                <h3 class="text-lg font-semibold text-slate-800">Dữ liệu chi tiết (Tab: DataTracker)</h3>
-            </div>
-            <div class="overflow-x-auto max-h-[500px]">
+            <div class="overflow-x-auto max-h-[540px]">
                 <table class="w-full text-left border-collapse">
-                    <thead id="table-head" class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 shadow-sm">
-                        <!-- Tiêu đề cột sẽ được render tại đây -->
-                    </thead>
-                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm text-slate-700">
-                        <!-- Dữ liệu dòng sẽ được render tại đây -->
-                    </tbody>
+                    <thead id="table-head" class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider sticky top-0 z-10"></thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm text-slate-700"></tbody>
                 </table>
             </div>
         </div>
     </div>
 
     <script>
-        // Cấu hình Google Sheet của bạn
         const SHEET_ID = '1sRV26AVwaJe_eiTxXlZ9nacba3X-gKM92LEOkp3PHQk';
         const SHEET_NAME = 'DataTracker';
-        // Link xuất CSV trực tiếp từ Google Visualization API
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
 
-        let globalData = [];
-        let globalHeaders = [];
+        // Đúng 12 cột yêu cầu
+        const COLUMNS = [
+            'BlockName',
+            'CreateDate',
+            'Contract',
+            'AppointmentDateBlue',
+            'TimeZoneBlue',
+            'AppointmentDateRed',
+            'TimeZoneRed',
+            'ExchangeTypeDesc',
+            'AccountEmp',
+            'AddressInstall',
+            'CreateBy',
+            'District'
+        ];
+
+        let rawData = [];
+        let sortKey = 'AccountEmp';
+        let sortAsc = true;
         let chartInstance = null;
 
-        // Hàm lấy dữ liệu từ Google Sheets
         function fetchSheetData() {
-            const statusBadge = document.getElementById('status-badge');
-            statusBadge.textContent = 'Đang tải dữ liệu...';
-            statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
+            const badge = document.getElementById('status-badge');
+            badge.textContent = 'Đang tải dữ liệu...';
+            badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
 
             Papa.parse(CSV_URL, {
                 download: true,
                 header: true,
                 skipEmptyLines: true,
                 complete: function(results) {
-                    globalData = results.data;
-                    globalHeaders = results.meta.fields || [];
+                    rawData = (results.data || []).map(row => {
+                        const obj = {};
+                        COLUMNS.forEach(col => {
+                            obj[col] = row[col] !== undefined ? String(row[col]).trim() : '';
+                        });
+                        return obj;
+                    });
 
-                    if (globalData.length === 0) {
-                        statusBadge.textContent = 'Không có dữ liệu hoặc chưa mở quyền xem';
-                        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
-                        return;
-                    }
+                    populateEmpDatalist(rawData);
+                    document.getElementById('kpi-time').textContent = new Date().toLocaleTimeString('vi-VN');
+                    applyFiltersAndSort();
 
-                    // Cập nhật KPI
-                    document.getElementById('total-rows').textContent = globalData.length;
-                    document.getElementById('total-cols').textContent = globalHeaders.length;
-                    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('vi-VN');
-
-                    // Render Bảng & Biểu đồ
-                    renderTable(globalData);
-                    renderAutoChart(globalData, globalHeaders);
-
-                    statusBadge.textContent = 'Đã kết nối thành công';
-                    statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
+                    badge.textContent = 'Đã kết nối';
+                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
                 },
-                error: function(err) {
-                    console.error('Lỗi khi tải Google Sheet:', err);
-                    statusBadge.textContent = 'Lỗi kết nối (Kiểm tra quyền chia sẻ)';
-                    statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
+                error: function() {
+                    badge.textContent = 'Lỗi tải dữ liệu (kiểm tra quyền xem)';
+                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
                 }
             });
         }
 
-        // Render bảng HTML
-        function renderTable(data) {
+        function populateEmpDatalist(data) {
+            const uniqueEmps = [...new Set(data.map(r => r.AccountEmp).filter(Boolean))].sort();
+            const dl = document.getElementById('emp-list');
+            dl.innerHTML = uniqueEmps.map(emp => `<option value="${escapeHtml(emp)}"></option>`).join('');
+        }
+
+        function clearEmpSearch() {
+            document.getElementById('emp-search').value = '';
+            applyFiltersAndSort();
+        }
+
+        function toggleSort(col) {
+            if (sortKey === col) {
+                sortAsc = !sortAsc;
+            } else {
+                sortKey = col;
+                sortAsc = true;
+            }
+            applyFiltersAndSort();
+        }
+
+        function parseDateValue(val) {
+            if (!val) return null;
+            const d = new Date(val);
+            return isNaN(d.getTime()) ? null : d.getTime();
+        }
+
+        function applyFiltersAndSort() {
+            const query = (document.getElementById('emp-search').value || '').trim().toLowerCase();
+
+            let filtered = rawData.filter(row => {
+                if (!query) return true;
+                return (row.AccountEmp || '').toLowerCase().includes(query);
+            });
+
+            if (sortKey) {
+                filtered.sort((a, b) => {
+                    const va = a[sortKey] || '';
+                    const vb = b[sortKey] || '';
+
+                    // Ưu tiên so sánh ngày nếu là cột ngày giờ
+                    if (['CreateDate', 'AppointmentDateBlue', 'AppointmentDateRed'].includes(sortKey)) {
+                        const da = parseDateValue(va);
+                        const db = parseDateValue(vb);
+                        if (da !== null && db !== null) {
+                            return sortAsc ? da - db : db - da;
+                        }
+                    }
+
+                    const cmp = va.localeCompare(vb, 'vi', { numeric: true, sensitivity: 'base' });
+                    return sortAsc ? cmp : -cmp;
+                });
+            }
+
+            updateKPIs(filtered);
+            renderHeader();
+            renderBody(filtered);
+            renderEmpChart(filtered);
+        }
+
+        function updateKPIs(data) {
+            document.getElementById('kpi-rows').textContent = data.length;
+            const uniqueEmp = new Set(data.map(r => r.AccountEmp).filter(Boolean));
+            document.getElementById('kpi-emp').textContent = uniqueEmp.size;
+        }
+
+        function renderHeader() {
             const thead = document.getElementById('table-head');
+            thead.innerHTML = `<tr>${COLUMNS.map(col => {
+                const isSorted = sortKey === col;
+                const arrow = isSorted ? (sortAsc ? ' ▲' : ' ▼') : ' ⇅';
+                return `
+                    <th onclick="toggleSort('${col}')"
+                        class="px-4 py-3 font-semibold whitespace-nowrap cursor-pointer select-none hover:bg-slate-200 transition">
+                        ${col}<span class="text-slate-400 text-[10px]">${arrow}</span>
+                    </th>
+                `;
+            }).join('')}</tr>`;
+        }
+
+        function renderBody(data) {
             const tbody = document.getElementById('table-body');
-
-            // Render tiêu đề
-            thead.innerHTML = `<tr>${globalHeaders.map(h => `<th class="px-6 py-3 font-semibold whitespace-nowrap">${h}</th>`).join('')}</tr>`;
-
-            // Render dòng dữ liệu
-            if (data.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${globalHeaders.length}" class="px-6 py-8 text-center text-slate-400">Không tìm thấy kết quả phù hợp</td></tr>`;
+            if (!data.length) {
+                tbody.innerHTML = `<tr><td colspan="${COLUMNS.length}" class="px-6 py-8 text-center text-slate-400">Không có dữ liệu phù hợp</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = data.map(row => `
-                <tr class="hover:bg-slate-50 transition">
-                    ${globalHeaders.map(h => `<td class="px-6 py-3 whitespace-nowrap">${row[h] !== undefined ? row[h] : ''}</td>`).join('')}
+                <tr class="hover:bg-slate-50">
+                    ${COLUMNS.map(col => `<td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(row[col])}</td>`).join('')}
                 </tr>
             `).join('');
         }
 
-        // Hàm lọc tìm kiếm
-        function filterTable() {
-            const query = document.getElementById('search-input').value.toLowerCase();
-            const filtered = globalData.filter(row => {
-                return globalHeaders.some(h => String(row[h] || '').toLowerCase().includes(query));
-            });
-            renderTable(filtered);
-        }
-
-        // Hàm vẽ biểu đồ tự động dựa trên cột dữ liệu
-        function renderAutoChart(data, headers) {
-            const ctx = document.getElementById('myChart').getContext('2d');
+        function renderEmpChart(data) {
+            const ctx = document.getElementById('empChart').getContext('2d');
             if (chartInstance) chartInstance.destroy();
 
-            if (headers.length < 2) return;
-
-            const labelCol = headers[0]; // Lấy cột đầu tiên làm nhãn
-            // Tìm cột đầu tiên có dữ liệu dạng số
-            let valueCol = headers.find((h, idx) => {
-                if (idx === 0) return false;
-                return data.some(row => !isNaN(parseFloat(String(row[h]).replace(/,/g, ''))));
-            }) || headers[1];
-
-            // Lấy tối đa 15 dòng đầu để biểu đồ dễ nhìn
-            const sliceData = data.slice(0, 15);
-            const labels = sliceData.map(r => r[labelCol] || 'N/A');
-            const values = sliceData.map(r => {
-                const num = parseFloat(String(r[valueCol] || '0').replace(/,/g, ''));
-                return isNaN(num) ? 0 : num;
+            const counts = {};
+            data.forEach(r => {
+                const key = r.AccountEmp || 'Chưa gán';
+                counts[key] = (counts[key] || 0) + 1;
             });
+
+            const top = Object.entries(counts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
 
             chartInstance = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: labels,
+                    labels: top.map(x => x[0]),
                     datasets: [{
-                        label: valueCol,
-                        data: values,
-                        backgroundColor: 'rgba(59, 130, 246, 0.7)',
-                        borderColor: 'rgb(37, 99, 235)',
-                        borderWidth: 1,
+                        label: 'Số bản ghi',
+                        data: top.map(x => x[1]),
+                        backgroundColor: 'rgba(37, 99, 235, 0.75)',
                         borderRadius: 6
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: true, position: 'top' }
-                    },
-                    scales: {
-                        y: { beginAtZero: true }
-                    }
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
                 }
             });
         }
 
-        // Tự động chạy khi mở trang
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
         fetchSheetData();
     </script>
 </body>
