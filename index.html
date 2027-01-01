@@ -8,6 +8,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- PapaParse để đọc CSV từ Google Sheets -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Leaflet CSS & JS cho bản đồ tương tác -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         .col-resize-handle {
             position: absolute;
@@ -31,6 +34,37 @@
         .multi-dropdown-panel {
             max-height: 240px;
             overflow-y: auto;
+        }
+        #contract-map {
+            height: 540px;
+            width: 100%;
+            z-index: 1;
+        }
+        .leaflet-popup-content {
+            margin: 12px 14px;
+            line-height: 1.45;
+        }
+        .dup-cluster-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            height: 28px;
+            padding: 0 7px;
+            border-radius: 9999px;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        .dup-cluster-badge:hover {
+            transform: scale(1.12);
+        }
+        .spider-leg-line {
+            pointer-events: none;
         }
     </style>
 </head>
@@ -79,26 +113,26 @@
         </div>
 
         <!-- Thẻ thống kê (KPI Cards) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Tổng số dòng hiển thị</p>
+                <p class="text-sm text-slate-500 font-medium">Mới tạo (NET ≤ 3h)</p>
+                <h2 id="kpi-new" class="text-3xl font-bold text-blue-600 mt-1">0</h2>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Sắp tới hẹn</p>
+                <h2 id="kpi-upcoming" class="text-3xl font-bold text-amber-600 mt-1">0</h2>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Trong hẹn (≤ 2h sau)</p>
+                <h2 id="kpi-active" class="text-3xl font-bold text-emerald-600 mt-1">0</h2>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Quá hẹn</p>
+                <h2 id="kpi-overdue" class="text-3xl font-bold text-rose-600 mt-1">0</h2>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium">Tổng dòng hiển thị</p>
                 <h2 id="total-rows" class="text-3xl font-bold text-slate-900 mt-1">0</h2>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Hợp đồng NET mới (≤ 3 giờ)</p>
-                <h2 id="recent-3h-count" class="text-3xl font-bold text-blue-600 mt-1">0</h2>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Sắp tới lịch hẹn (~1h)</p>
-                <h2 id="upcoming-1h-count" class="text-3xl font-bold text-amber-600 mt-1">0</h2>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Quá 1.5h cần checkin</p>
-                <h2 id="overdue-checkin-count" class="text-3xl font-bold text-rose-600 mt-1">0</h2>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
-                <p class="text-sm text-slate-500 font-medium">Tổng số cột</p>
-                <h2 id="total-cols" class="text-3xl font-bold text-slate-900 mt-1">0</h2>
             </div>
             <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
                 <p class="text-sm text-slate-500 font-medium">Cập nhật lần cuối</p>
@@ -106,95 +140,49 @@
             </div>
         </div>
 
-        <!-- Hợp đồng NET mới tạo cách đây 3 giờ -->
-        <div class="bg-white rounded-xl shadow-sm border border-blue-100 overflow-hidden mb-6">
-            <div class="px-6 py-4 bg-blue-50/60 border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
+        <!-- Danh sách hợp đồng kèm nhãn trạng thái bên phải -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 class="text-base font-semibold text-slate-900">Hợp đồng NET mới tạo cách đây 3 giờ</h3>
-                    <p id="recent-3h-meta" class="text-xs text-slate-500 mt-0.5">Đang chờ dữ liệu thời gian tạo...</p>
+                    <h3 class="text-base font-semibold text-slate-900">Theo dõi trạng thái hợp đồng</h3>
+                    <p id="status-feed-meta" class="text-xs text-slate-500 mt-0.5">Trong hẹn: 0–2 tiếng sau lịch hẹn xanh/đỏ • Mới tạo • Sắp tới hẹn • Quá hẹn</p>
                 </div>
-                <button id="toggle-3h-filter-btn" onclick="toggleOnly3hFilter()"
-                        class="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition">
-                    Chỉ lọc bảng dưới theo 3 giờ (NET)
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <label for="status-block-select" class="text-xs font-medium text-slate-600">Block:</label>
+                        <select id="status-block-select" onchange="renderStatusFeed()"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Tất cả Block</option>
+                        </select>
+                    </div>
+                    <div class="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 text-xs" id="status-filter-pills">
+                        <button type="button" data-status="all" onclick="setStatusFilter('all')" class="status-pill px-2.5 py-1 rounded-md font-medium bg-slate-900 text-white">Tất cả</button>
+                        <button type="button" data-status="new" onclick="setStatusFilter('new')" class="status-pill px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Mới tạo</button>
+                        <button type="button" data-status="upcoming" onclick="setStatusFilter('upcoming')" class="status-pill px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Sắp tới hẹn</button>
+                        <button type="button" data-status="active" onclick="setStatusFilter('active')" class="status-pill px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Trong hẹn</button>
+                        <button type="button" data-status="overdue" onclick="setStatusFilter('overdue')" class="status-pill px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Quá hẹn</button>
+                    </div>
+                    <button id="toggle-status-table-filter-btn" onclick="toggleStatusTableFilter()"
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition">
+                        Lọc bảng dưới
+                    </button>
+                </div>
             </div>
-            <div class="overflow-x-auto max-h-[260px]">
+            <div class="overflow-x-auto max-h-[340px]">
                 <table class="w-full text-left border-collapse">
                     <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 z-10">
                         <tr>
                             <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Hợp đồng</th>
-                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lịch</th>
-                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Đã tạo cách đây</th>
-                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Nhân sự / Ghi chú</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Tác vụ</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Nhân sự / Block</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lịch hẹn / Thời gian</th>
+                            <th class="px-4 py-2.5 font-semibold whitespace-nowrap text-right">Trạng thái</th>
                         </tr>
                     </thead>
-                    <tbody id="recent-3h-body" class="divide-y divide-slate-100 text-sm text-slate-700">
-                        <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu</td></tr>
+                    <tbody id="status-feed-body" class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Chưa có dữ liệu</td></tr>
                     </tbody>
                 </table>
-            </div>
-        </div>
-
-        <!-- Lịch hẹn: chia 2 phần -->
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
-            <!-- Phần 1: Các hợp đồng sắp tới lịch hẹn -->
-            <div class="bg-white rounded-xl shadow-sm border border-amber-100 overflow-hidden">
-                <div class="px-5 py-4 bg-amber-50/70 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="text-base font-semibold text-slate-900">Các hợp đồng sắp tới lịch hẹn</h3>
-                        <p id="upcoming-1h-meta" class="text-xs text-slate-500 mt-0.5">Cửa sổ 0–90 phút tới</p>
-                    </div>
-                    <button id="toggle-1h-filter-btn" onclick="toggleOnly1hFilter()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-200 bg-white text-amber-800 hover:bg-amber-50 transition">
-                        Lọc bảng dưới (~1h)
-                    </button>
-                </div>
-                <div class="overflow-x-auto max-h-[280px]">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 z-10">
-                            <tr>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Hợp đồng</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Loại lịch</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lịch hẹn</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Còn khoảng</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Nhân sự / Block</th>
-                            </tr>
-                        </thead>
-                        <tbody id="upcoming-1h-body" class="divide-y divide-slate-100 text-sm text-slate-700">
-                            <tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">Chưa có dữ liệu</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Phần 2: Các hợp đồng đã quá 1.5 giờ cần checkin -->
-            <div class="bg-white rounded-xl shadow-sm border border-rose-100 overflow-hidden">
-                <div class="px-5 py-4 bg-rose-50/70 border-b border-rose-100 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="text-base font-semibold text-slate-900">Các hợp đồng đã quá 1.5 giờ cần checkin</h3>
-                        <p id="overdue-checkin-meta" class="text-xs text-slate-500 mt-0.5">Quá mốc lịch hẹn ≥ 90 phút &amp; chưa checkin</p>
-                    </div>
-                    <button id="toggle-overdue-filter-btn" onclick="toggleOnlyOverdueFilter()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200 bg-white text-rose-800 hover:bg-rose-50 transition">
-                        Lọc bảng dưới (Quá 1.5h)
-                    </button>
-                </div>
-                <div class="overflow-x-auto max-h-[280px]">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider sticky top-0 z-10">
-                            <tr>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Hợp đồng</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Loại lịch</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Lịch hẹn</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Đã quá</th>
-                                <th class="px-4 py-2.5 font-semibold whitespace-nowrap">Nhân sự / Block</th>
-                            </tr>
-                        </thead>
-                        <tbody id="overdue-checkin-body" class="divide-y divide-slate-100 text-sm text-slate-700">
-                            <tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">Chưa có dữ liệu</td></tr>
-                        </tbody>
-                    </table>
-                </div>
             </div>
         </div>
 
@@ -210,7 +198,7 @@
                 </button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
                 <!-- Chọn nhiều Block -->
                 <div class="relative" id="multi-block-wrapper">
                     <label class="block text-xs font-semibold text-slate-700 mb-1.5">Block (chọn nhiều)</label>
@@ -246,6 +234,25 @@
                             <button type="button" onclick="clearMulti('emp')" class="text-slate-500 hover:underline">Bỏ chọn</button>
                         </div>
                         <div id="emp-options" class="multi-dropdown-panel space-y-1 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- Chọn nhiều Tác vụ -->
+                <div class="relative" id="multi-task-wrapper">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tác vụ (chọn nhiều)</label>
+                    <button type="button" onclick="toggleMultiDropdown('task')"
+                            class="w-full px-3.5 py-2 border border-slate-200 rounded-lg text-sm bg-white text-left flex items-center justify-between gap-2 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span id="task-trigger-text" class="truncate text-slate-600">Tất cả tác vụ</span>
+                        <span class="text-slate-400 text-xs shrink-0">▼</span>
+                    </button>
+                    <div id="task-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 p-2.5">
+                        <input type="text" id="task-option-search" oninput="renderMultiOptions('task')" placeholder="Tìm tác vụ..."
+                               class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div class="flex items-center justify-between text-[11px] mb-1.5 px-1">
+                            <button type="button" onclick="selectAllMulti('task')" class="text-blue-600 hover:underline">Chọn tất cả</button>
+                            <button type="button" onclick="clearMulti('task')" class="text-slate-500 hover:underline">Bỏ chọn</button>
+                        </div>
+                        <div id="task-options" class="multi-dropdown-panel space-y-1 text-xs"></div>
                     </div>
                 </div>
 
@@ -301,7 +308,7 @@
         </div>
 
         <!-- Bảng dữ liệu chi tiết -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-6">
             <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-base font-semibold text-slate-800">Dữ liệu chi tiết (Tab: SumData)</h3>
                 <span id="layout-hint" class="text-xs text-emerald-700 font-medium"></span>
@@ -313,32 +320,68 @@
                 </table>
             </div>
         </div>
+
+        <!-- Bản đồ hợp đồng theo địa chỉ -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">Bản đồ phân bố hợp đồng theo địa chỉ</h3>
+                    <p id="map-status-text" class="text-xs text-slate-500 mt-0.5">
+                        Đang chờ dữ liệu... Bấm vào cụm số ở địa chỉ trùng để xòe tách các hợp đồng ra dễ chọn
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="hidden sm:flex items-center gap-2 text-[11px] text-slate-600 mr-2">
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Trong hẹn</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>Quá hẹn</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>Sắp tới</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>Mới tạo</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>Khác</span>
+                    </div>
+                    <button id="spread-toggle-btn" onclick="toggleSpreadAllDuplicates()"
+                            class="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium rounded-lg transition">
+                        Tách tất cả địa chỉ trùng
+                    </button>
+                    <button id="geocode-btn" onclick="startGeocodingMissingAddresses()"
+                            class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow-sm transition">
+                        Định vị địa chỉ chưa có tọa độ
+                    </button>
+                    <button onclick="fitMapToMarkers()"
+                            class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg transition">
+                        Căn giữa tất cả điểm
+                    </button>
+                </div>
+            </div>
+            <div class="relative">
+                <div id="contract-map"></div>
+                <div id="map-progress-bar" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-80 bg-white/95 backdrop-blur border border-slate-200 rounded-lg shadow-md px-3.5 py-2 z-[1000]">
+                    <div class="flex items-center justify-between text-xs text-slate-700 mb-1">
+                        <span id="map-progress-label" class="font-medium">Đang định vị địa chỉ...</span>
+                        <button type="button" onclick="stopGeocoding()" class="text-rose-600 hover:underline text-[11px]">Dừng</button>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                        <div id="map-progress-fill" class="bg-blue-600 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
-        // Cấu hình Google Sheet & Tab SumData
         const SHEET_ID = '1sRV26AVwaJe_eiTxXlZ9nacba3X-gKM92LEOkp3PHQk';
         const SHEET_NAME = 'SumData';
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
-        const LAYOUT_STORAGE_KEY = 'sumdata_column_layout_v3';
+        const LAYOUT_STORAGE_KEY = 'sumdata_column_layout_v4';
+        const GEOCODE_CACHE_KEY = 'sumdata_geocode_cache_v1';
         const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
-        const UPCOMING_WINDOW_MS = 90 * 60 * 1000; // Khoảng ~1 giờ tới (0 -> 90 phút)
-        const OVERDUE_CHECKIN_MS = 90 * 60 * 1000; // Đã quá 1.5 giờ (90 phút)
+        const UPCOMING_WINDOW_MS = 90 * 60 * 1000;
+        const IN_APPOINTMENT_MS = 2 * 60 * 60 * 1000;
+        const GEOCODE_BATCH_LIMIT = 25;
 
-        // Các cột ẩn mặc định (khớp linh hoạt theo tên chuẩn hóa)
         const DEFAULT_HIDDEN_TARGETS = new Set([
-            'ngay tao',
-            'hen xanh',
-            'khung xanh',
-            'hen do',
-            'khung do',
-            'objid',
-            'obj id',
-            'createdate',
-            'appointmentdateblue',
-            'timezoneblue',
-            'appointmentdatered',
-            'timezonered'
+            'ngay tao', 'hen xanh', 'khung xanh', 'hen do', 'khung do',
+            'objid', 'obj id', 'createdate', 'appointmentdateblue',
+            'timezoneblue', 'appointmentdatered', 'timezonered'
         ]);
 
         const MIN_COL_WIDTH = 90;
@@ -350,9 +393,8 @@
         let hiddenCols = new Set();
         let columnWidths = {};
         let filteredData = [];
-        let only3hFilter = false;
-        let only1hFilter = false;
-        let onlyOverdueFilter = false;
+        let activeStatusFilter = 'all';
+        let syncStatusToTable = false;
         let sortKey = '';
         let sortAsc = true;
         let draggedCol = null;
@@ -360,8 +402,49 @@
 
         let selectedBlocks = new Set();
         let selectedEmps = new Set();
+        let selectedTasks = new Set();
         let blockOptionsList = [];
         let empOptionsList = [];
+        let taskOptionsList = [];
+
+        // Trạng thái bản đồ & tách điểm trùng địa chỉ
+        let contractMap = null;
+        let markerLayerGroup = null;
+        let geocodeCache = {};
+        let isGeocoding = false;
+        let cancelGeocodeFlag = false;
+        let geocodeTimerId = null;
+        let expandedClusterKeys = new Set();
+        let spreadAllDuplicates = false;
+        let currentClusterMap = new Map();
+
+        try {
+            const cached = localStorage.getItem(GEOCODE_CACHE_KEY);
+            if (cached) geocodeCache = JSON.parse(cached) || {};
+        } catch {}
+
+        function initMap() {
+            if (contractMap) return;
+            contractMap = L.map('contract-map').setView([17.4689, 106.6223], 10);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(contractMap);
+            markerLayerGroup = L.layerGroup().addTo(contractMap);
+
+            // Thu gọn cụm khi zoom hoặc bấm ra vùng trống nếu không bật tách tất cả
+            contractMap.on('zoomend', () => {
+                if (!spreadAllDuplicates && expandedClusterKeys.size > 0) {
+                    renderContractMap(false);
+                }
+            });
+        }
+
+        function saveGeocodeCache() {
+            try {
+                localStorage.setItem(GEOCODE_CACHE_KEY, JSON.stringify(geocodeCache));
+            } catch {}
+        }
 
         function normalizeColName(name) {
             return String(name || '')
@@ -393,6 +476,397 @@
             return null;
         }
 
+        function getAddressColumn() {
+            return findColumnByCandidates([
+                'Address', 'Địa chỉ', 'Dia chi', 'FullAddress', 'DiaChi',
+                'Địa chỉ lắp đặt', 'Location', 'Addr'
+            ]);
+        }
+
+        function extractDirectCoords(row) {
+            const latCol = findColumnByCandidates(['Lat', 'Latitude', 'Vĩ độ', 'Vi do']);
+            const lngCol = findColumnByCandidates(['Lng', 'Lon', 'Long', 'Longitude', 'Kinh độ', 'Kinh do']);
+            if (latCol && lngCol) {
+                const lat = parseFloat(String(row[latCol] || '').replace(',', '.'));
+                const lng = parseFloat(String(row[lngCol] || '').replace(',', '.'));
+                if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                    return { lat, lng };
+                }
+            }
+            const combinedCol = findColumnByCandidates(['Tọa độ', 'Toa do', 'ToaDo', 'Coordinates', 'Coord', 'GPS']);
+            if (combinedCol && row[combinedCol]) {
+                const m = String(row[combinedCol]).match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+                if (m) {
+                    const lat = parseFloat(m[1]);
+                    const lng = parseFloat(m[2]);
+                    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                        return { lat, lng };
+                    }
+                }
+            }
+            return null;
+        }
+
+        function getStatusColor(status) {
+            if (!status) return '#64748b';
+            switch (status.code) {
+                case 'active': return '#10b981';
+                case 'overdue': return '#f43f5e';
+                case 'upcoming': return '#f59e0b';
+                case 'new': return '#3b82f6';
+                default: return '#64748b';
+            }
+        }
+
+        function buildPopupHtml(contract, task, owner, address, status, color, coords, clusterInfo = null) {
+            const gmapsUrl = `https://www.google.com/maps?q=${coords.lat},${coords.lng}`;
+            const statusBadge = status
+                ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:${color}22;color:${color};border:1px solid ${color}55;">${escapeHtml(status.label)}</span>`
+                : `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;background:#f1f5f9;color:#475569;">Bình thường</span>`;
+
+            const clusterNote = clusterInfo
+                ? `<div style="font-size:11px;color:#4f46e5;background:#eef2ff;padding:3px 7px;border-radius:6px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                     <span>Nhóm trùng ${clusterInfo.count} HĐ</span>
+                     <button type="button" onclick="collapseCluster('${escapeJs(clusterInfo.key)}')" style="text-decoration:underline;font-weight:600;cursor:pointer;">Thu gọn</button>
+                   </div>`
+                : '';
+
+            return `
+                <div style="min-width:225px;font-family:sans-serif;">
+                    ${clusterNote}
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                        <strong style="font-size:13px;color:#0f172a;">${escapeHtml(contract)}</strong>
+                        ${statusBadge}
+                    </div>
+                    <div style="font-size:12px;color:#334155;margin-bottom:3px;"><strong>Tác vụ:</strong> ${escapeHtml(task)}</div>
+                    <div style="font-size:12px;color:#334155;margin-bottom:3px;"><strong>NV / Block:</strong> ${escapeHtml(owner)}</div>
+                    ${address ? `<div style="font-size:12px;color:#475569;margin-bottom:6px;"><strong>Địa chỉ:</strong> ${escapeHtml(address)}</div>` : ''}
+                    <a href="${gmapsUrl}" target="_blank" rel="noopener" style="font-size:11px;color:#2563eb;text-decoration:underline;font-weight:500;">Mở trên Google Maps ↗</a>
+                </div>
+            `;
+        }
+
+        function computeSpiderOffsets(count, basePoint) {
+            // Sắp xếp vòng tròn/nhiều vòng quanh tâm pixel để các marker tách rõ và không chồng nhau
+            const points = [];
+            if (count === 1) return [basePoint];
+
+            const innerCount = Math.min(count, 8);
+            const innerRadius = count <= 3 ? 34 : (count <= 6 ? 44 : 52);
+            for (let i = 0; i < innerCount; i++) {
+                const angle = (2 * Math.PI * i) / innerCount - Math.PI / 2;
+                points.push(L.point(
+                    basePoint.x + innerRadius * Math.cos(angle),
+                    basePoint.y + innerRadius * Math.sin(angle)
+                ));
+            }
+
+            if (count > innerCount) {
+                const rem = count - innerCount;
+                const outerRadius = innerRadius + 30;
+                for (let i = 0; i < rem; i++) {
+                    const angle = (2 * Math.PI * i) / rem - Math.PI / 2 + (Math.PI / rem);
+                    points.push(L.point(
+                        basePoint.x + outerRadius * Math.cos(angle),
+                        basePoint.y + outerRadius * Math.sin(angle)
+                    ));
+                }
+            }
+            return points;
+        }
+
+        function toggleClusterExpand(key) {
+            if (expandedClusterKeys.has(key)) expandedClusterKeys.delete(key);
+            else expandedClusterKeys.add(key);
+            renderContractMap(false);
+        }
+
+        function collapseCluster(key) {
+            expandedClusterKeys.delete(key);
+            renderContractMap(false);
+        }
+
+        function toggleSpreadAllDuplicates() {
+            spreadAllDuplicates = !spreadAllDuplicates;
+            const btn = document.getElementById('spread-toggle-btn');
+            if (spreadAllDuplicates) {
+                btn.className = 'px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition';
+                btn.textContent = 'Đang tách tất cả trùng';
+            } else {
+                expandedClusterKeys.clear();
+                btn.className = 'px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium rounded-lg transition';
+                btn.textContent = 'Tách tất cả địa chỉ trùng';
+            }
+            renderContractMap(false);
+        }
+
+        function renderContractMap(fitBounds = false) {
+            initMap();
+            markerLayerGroup.clearLayers();
+            currentClusterMap.clear();
+
+            const contractCol = findColumnByCandidates(['Contract', 'Số HĐ', 'Hợp đồng']);
+            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
+            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
+            const addrCol = getAddressColumn();
+
+            let mappedContracts = 0;
+            let pendingCount = 0;
+            let duplicateGroupCount = 0;
+            const boundsPoints = [];
+            const clusters = new Map();
+
+            filteredData.forEach(row => {
+                const address = addrCol ? String(row[addrCol] || '').trim() : '';
+                let coords = extractDirectCoords(row);
+                const cached = address ? geocodeCache[address] : null;
+                if (!coords && cached && cached.lat && cached.lng) {
+                    coords = cached;
+                }
+
+                if (!coords) {
+                    if (address && (!cached || !cached.failed)) pendingCount++;
+                    return;
+                }
+
+                mappedContracts++;
+                boundsPoints.push([coords.lat, coords.lng]);
+
+                const normAddr = address ? normalizeColName(address) : '';
+                const key = normAddr
+                    ? `addr:${normAddr}`
+                    : `coord:${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`;
+
+                if (!clusters.has(key)) {
+                    clusters.set(key, { key, coords, address, rows: [] });
+                }
+                clusters.get(key).rows.push(row);
+            });
+
+            clusters.forEach((cluster, key) => {
+                currentClusterMap.set(key, cluster);
+                const { coords, address, rows } = cluster;
+
+                if (rows.length === 1) {
+                    const row = rows[0];
+                    const status = classifyRowStatus(row);
+                    const color = getStatusColor(status);
+                    const contract = contractCol ? (row[contractCol] || '—') : '—';
+                    const task = taskCol ? (row[taskCol] || '—') : '—';
+                    const owner = [empCol ? row[empCol] : '', blockCol ? row[blockCol] : ''].filter(Boolean).join(' • ') || '—';
+
+                    const marker = L.circleMarker([coords.lat, coords.lng], {
+                        radius: 8,
+                        fillColor: color,
+                        color: '#ffffff',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.92
+                    });
+                    marker.bindPopup(buildPopupHtml(contract, task, owner, address, status, color, coords, null));
+                    marker.addTo(markerLayerGroup);
+                    return;
+                }
+
+                duplicateGroupCount++;
+                const isExpanded = spreadAllDuplicates || expandedClusterKeys.has(key);
+
+                if (!isExpanded) {
+                    // Hiển thị 1 badge cụm số để báo có nhiều hợp đồng trùng địa chỉ, bấm vào để tách ra
+                    const priorities = rows.map(r => classifyRowStatus(r)?.priority ?? 99);
+                    const bestRow = rows[priorities.indexOf(Math.min(...priorities))];
+                    const leadColor = getStatusColor(classifyRowStatus(bestRow));
+
+                    const badgeIcon = L.divIcon({
+                        className: '',
+                        html: `<div class="dup-cluster-badge" style="background:${leadColor};" title="Bấm để tách ${rows.length} hợp đồng trùng địa chỉ">${rows.length}</div>`,
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 16]
+                    });
+
+                    const clusterMarker = L.marker([coords.lat, coords.lng], { icon: badgeIcon });
+                    clusterMarker.on('click', () => toggleClusterExpand(key));
+                    clusterMarker.addTo(markerLayerGroup);
+                } else {
+                    // Tách các hợp đồng trùng địa chỉ theo dạng spider-leg quanh tọa độ gốc
+                    const centerLatLng = L.latLng(coords.lat, coords.lng);
+                    const centerPoint = contractMap.latLngToLayerPoint(centerLatLng);
+                    const offsets = computeSpiderOffsets(rows.length, centerPoint);
+
+                    // Tâm cụm nhỏ để bấm thu gọn lại nhanh
+                    const centerDot = L.circleMarker([coords.lat, coords.lng], {
+                        radius: 5,
+                        fillColor: '#0f172a',
+                        color: '#ffffff',
+                        weight: 2,
+                        fillOpacity: 0.95
+                    });
+                    centerDot.on('click', () => collapseCluster(key));
+                    centerDot.bindTooltip(`${rows.length} HĐ trùng • Bấm để thu gọn`, { direction: 'top' });
+                    centerDot.addTo(markerLayerGroup);
+
+                    rows.forEach((row, idx) => {
+                        const leafPoint = offsets[idx] || centerPoint;
+                        const leafLatLng = contractMap.layerPointToLatLng(leafPoint);
+
+                        const leg = L.polyline([centerLatLng, leafLatLng], {
+                            color: '#475569',
+                            weight: 1.5,
+                            dashArray: '4 4',
+                            opacity: 0.75,
+                            interactive: false
+                        });
+                        leg.addTo(markerLayerGroup);
+
+                        const status = classifyRowStatus(row);
+                        const color = getStatusColor(status);
+                        const contract = contractCol ? (row[contractCol] || '—') : '—';
+                        const task = taskCol ? (row[taskCol] || '—') : '—';
+                        const owner = [empCol ? row[empCol] : '', blockCol ? row[blockCol] : ''].filter(Boolean).join(' • ') || '—';
+
+                        const marker = L.circleMarker(leafLatLng, {
+                            radius: 9,
+                            fillColor: color,
+                            color: '#ffffff',
+                            weight: 2.2,
+                            opacity: 1,
+                            fillOpacity: 0.95
+                        });
+                        marker.bindTooltip(`${contract} (${status ? status.label : 'Bình thường'})`, { direction: 'top' });
+                        marker.bindPopup(buildPopupHtml(
+                            contract, task, owner, address, status, color, coords,
+                            { key, count: rows.length }
+                        ));
+                        marker.addTo(markerLayerGroup);
+                    });
+                }
+            });
+
+            const statusEl = document.getElementById('map-status-text');
+            if (!addrCol && mappedContracts === 0) {
+                statusEl.textContent = 'Không tìm thấy cột Địa chỉ hoặc Tọa độ (Lat/Lng) trong tab SumData.';
+            } else {
+                const dupText = duplicateGroupCount > 0
+                    ? ` • ${duplicateGroupCount} địa chỉ trùng (${spreadAllDuplicates ? 'đang tách tất cả' : `${expandedClusterKeys.size} đang tách`})`
+                    : '';
+                statusEl.textContent = `Đang hiển thị ${mappedContracts} / ${filteredData.length} hợp đồng trên bản đồ${dupText}` +
+                    (pendingCount > 0 ? ` • Còn ${pendingCount} địa chỉ chưa định vị` : '');
+            }
+
+            if (fitBounds && boundsPoints.length > 0) {
+                const bounds = L.latLngBounds(boundsPoints);
+                contractMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+            }
+        }
+
+        function fitMapToMarkers() {
+            renderContractMap(true);
+        }
+
+        function stopGeocoding() {
+            cancelGeocodeFlag = true;
+            if (geocodeTimerId) {
+                clearTimeout(geocodeTimerId);
+                geocodeTimerId = null;
+            }
+            finishGeocoding(false);
+        }
+
+        function finishGeocoding(fitBounds = true) {
+            isGeocoding = false;
+            const btn = document.getElementById('geocode-btn');
+            const bar = document.getElementById('map-progress-bar');
+            btn.disabled = false;
+            btn.classList.remove('opacity-60');
+            bar.classList.add('hidden');
+            renderContractMap(fitBounds);
+        }
+
+        function startGeocodingMissingAddresses() {
+            if (isGeocoding) return;
+            const addrCol = getAddressColumn();
+            if (!addrCol) {
+                document.getElementById('map-status-text').textContent = 'Không tìm thấy cột Địa chỉ (Address / Địa chỉ) trong dữ liệu.';
+                return;
+            }
+
+            const uniqueMissing = [];
+            const seen = new Set();
+            filteredData.forEach(row => {
+                if (extractDirectCoords(row)) return;
+                const addr = String(row[addrCol] || '').trim();
+                if (!addr || geocodeCache[addr] || seen.has(addr)) return;
+                seen.add(addr);
+                uniqueMissing.push(addr);
+            });
+
+            if (!uniqueMissing.length) {
+                renderContractMap(true);
+                return;
+            }
+
+            const batch = uniqueMissing.slice(0, GEOCODE_BATCH_LIMIT);
+            isGeocoding = true;
+            cancelGeocodeFlag = false;
+
+            const btn = document.getElementById('geocode-btn');
+            const bar = document.getElementById('map-progress-bar');
+            const label = document.getElementById('map-progress-label');
+            const fill = document.getElementById('map-progress-fill');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            bar.classList.remove('hidden');
+
+            let index = 0;
+
+            const step = () => {
+                if (cancelGeocodeFlag || index >= batch.length) {
+                    finishGeocoding(true);
+                    return;
+                }
+
+                const addr = batch[index];
+                index++;
+                const pct = Math.round((index / batch.length) * 100);
+                label.textContent = `Đang định vị ${index}/${batch.length}` + (uniqueMissing.length > batch.length ? ` (còn ${uniqueMissing.length - index} chờ)` : '');
+                fill.style.width = `${pct}%`;
+
+                const query = /viet\s*nam|việt\s*nam/i.test(addr) ? addr : `${addr}, Việt Nam`;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+                fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`, {
+                    signal: controller.signal
+                })
+                    .then(res => res.ok ? res.json() : [])
+                    .then(data => {
+                        if (Array.isArray(data) && data.length > 0) {
+                            geocodeCache[addr] = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+                        } else {
+                            geocodeCache[addr] = { failed: true };
+                        }
+                        saveGeocodeCache();
+                        renderContractMap(false);
+                    })
+                    .catch(() => {
+                        geocodeCache[addr] = { failed: true };
+                        saveGeocodeCache();
+                    })
+                    .finally(() => {
+                        clearTimeout(timeoutId);
+                        if (cancelGeocodeFlag || index >= batch.length) {
+                            finishGeocoding(true);
+                        } else {
+                            geocodeTimerId = setTimeout(step, 1100);
+                        }
+                    });
+            };
+
+            step();
+        }
+
         function getScheduleColumns() {
             return [
                 findColumnByCandidates(['AppointmentDateBlue', 'Hẹn xanh', 'Hen xanh', 'HẹnTKXANH', 'HẸN NGÀY']),
@@ -407,32 +881,6 @@
             return val === 'NET' || val.includes('NET');
         }
 
-        function formatSchedule(row) {
-            const blueDateCol = findColumnByCandidates(['AppointmentDateBlue', 'Hẹn xanh', 'Hen xanh', 'HẹnTKXANH', 'HẸN NGÀY']);
-            const blueSlotCol = findColumnByCandidates(['TimeZoneBlue', 'Khung xanh', 'KhungTKXanh', 'HẸN GIỜ']);
-            const redDateCol = findColumnByCandidates(['AppointmentDateRed', 'Hẹn đỏ', 'Hen do', 'HẹnTKĐỎ']);
-            const redSlotCol = findColumnByCandidates(['TimeZoneRed', 'Khung đỏ', 'KhungTKĐỎ']);
-            const scheduleCol = !blueDateCol && !redDateCol
-                ? findColumnByCandidates(['Lịch', 'Lich', 'Lịch hẹn', 'Lich hen'])
-                : null;
-
-            const parts = [];
-            if (scheduleCol && row[scheduleCol]) {
-                parts.push(String(row[scheduleCol]).trim());
-            }
-            const blueDate = blueDateCol ? String(row[blueDateCol] || '').trim() : '';
-            const blueSlot = blueSlotCol ? String(row[blueSlotCol] || '').trim() : '';
-            if (blueDate || blueSlot) {
-                parts.push(`Xanh: ${[blueDate, blueSlot].filter(Boolean).join(' ')}`);
-            }
-            const redDate = redDateCol ? String(row[redDateCol] || '').trim() : '';
-            const redSlot = redSlotCol ? String(row[redSlotCol] || '').trim() : '';
-            if (redDate || redSlot) {
-                parts.push(`Đỏ: ${[redDate, redSlot].filter(Boolean).join(' ')}`);
-            }
-            return parts.join(' • ') || '—';
-        }
-
         function parseDateToDayParts(val) {
             if (!val) return null;
             const s = String(val).trim();
@@ -443,22 +891,14 @@
                 const p1 = parseInt(dmy[1], 10);
                 const p2 = parseInt(dmy[2], 10);
                 const year = parseInt(dmy[3], 10);
-                let month = p1;
-                let day = p2;
-                if (p1 > 12 && p2 <= 12) {
-                    day = p1;
-                    month = p2;
-                }
+                let month = p1, day = p2;
+                if (p1 > 12 && p2 <= 12) { day = p1; month = p2; }
                 return { year, month, day };
             }
 
             const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
             if (ymd) {
-                return {
-                    year: parseInt(ymd[1], 10),
-                    month: parseInt(ymd[2], 10),
-                    day: parseInt(ymd[3], 10)
-                };
+                return { year: parseInt(ymd[1], 10), month: parseInt(ymd[2], 10), day: parseInt(ymd[3], 10) };
             }
 
             const dt = new Date(s);
@@ -491,6 +931,38 @@
             return null;
         }
 
+        function parseDateTimeMs(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            if (!s) return null;
+
+            const dmyTime = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            if (dmyTime) {
+                const p1 = parseInt(dmyTime[1], 10);
+                const p2 = parseInt(dmyTime[2], 10);
+                const year = parseInt(dmyTime[3], 10);
+                const hour = parseInt(dmyTime[4], 10);
+                const min = parseInt(dmyTime[5], 10);
+                const sec = parseInt(dmyTime[6] || '0', 10);
+                let month = p1, day = p2;
+                if (p1 > 12 && p2 <= 12) { day = p1; month = p2; }
+                const dt = new Date(year, month - 1, day, hour, min, sec);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const ymdTime = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (ymdTime) {
+                const dt = new Date(
+                    parseInt(ymdTime[1], 10), parseInt(ymdTime[2], 10) - 1, parseInt(ymdTime[3], 10),
+                    parseInt(ymdTime[4], 10), parseInt(ymdTime[5], 10), parseInt(ymdTime[6] || '0', 10)
+                );
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const dt = new Date(s);
+            return isNaN(dt.getTime()) ? null : dt.getTime();
+        }
+
         function hasCheckedIn(row) {
             const checkinCol = findColumnByCandidates([
                 'CheckIn', 'Check in', 'Checkin', 'TG Checkin', 'Giờ Checkin',
@@ -502,156 +974,349 @@
             return !['0', 'false', 'no', 'chua', 'chưa', 'none', 'null', '-', '—'].includes(val);
         }
 
-        function extractScheduleEntries(row) {
+        function formatElapsed(ts) {
+            const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+            const mins = Math.floor(diffSec / 60);
+            const hrs = Math.floor(mins / 60);
+            const remMins = mins % 60;
+            if (hrs > 0) return `${hrs}h${remMins}p trước`;
+            if (mins > 0) return `${mins}p trước`;
+            return 'Vừa xong';
+        }
+
+        function formatDurationShort(ms) {
+            const mins = Math.max(0, Math.round(ms / 60000));
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            return h > 0 ? `${h}h${m}p` : `${m}p`;
+        }
+
+        function classifyRowStatus(row) {
+            const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
+            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
             const blueDateCol = findColumnByCandidates(['AppointmentDateBlue', 'Hẹn xanh', 'Hen xanh', 'HẹnTKXANH', 'HẸN NGÀY']);
             const blueSlotCol = findColumnByCandidates(['TimeZoneBlue', 'Khung xanh', 'KhungTKXanh', 'HẸN GIỜ']);
             const redDateCol = findColumnByCandidates(['AppointmentDateRed', 'Hẹn đỏ', 'Hen do', 'HẹnTKĐỎ']);
             const redSlotCol = findColumnByCandidates(['TimeZoneRed', 'Khung đỏ', 'KhungTKĐỎ']);
 
             const now = Date.now();
-            const upcoming = [];
-            const overdue = [];
             const checkedIn = hasCheckedIn(row);
 
-            const checkEntry = (label, dateVal, slotVal) => {
-                const parts = parseDateToDayParts(dateVal);
+            const schedules = [];
+            const addSched = (label, dCol, sCol) => {
+                if (!dCol) return;
+                const dVal = row[dCol];
+                const parts = parseDateToDayParts(dVal);
                 if (!parts) return;
-                const slotMins = parseSlotStartMinutes(slotVal);
-                const hour = slotMins !== null ? Math.floor(slotMins / 60) : 0;
-                const min = slotMins !== null ? slotMins % 60 : 0;
-                const dt = new Date(parts.year, parts.month - 1, parts.day, hour, min, 0);
-                const ts = dt.getTime();
-                if (isNaN(ts)) return;
-
-                const diffToSchedule = ts - now; // > 0: còn bao lâu tới lịch; < 0: đã quá bao lâu
-                const text = [String(dateVal || '').trim(), String(slotVal || '').trim()].filter(Boolean).join(' ');
-
-                if (diffToSchedule >= -15 * 60 * 1000 && diffToSchedule <= UPCOMING_WINDOW_MS) {
-                    upcoming.push({ label, ts, diff: diffToSchedule, text });
-                }
-
-                const overdueMs = now - ts;
-                if (!checkedIn && overdueMs >= OVERDUE_CHECKIN_MS && overdueMs <= 24 * 60 * 60 * 1000) {
-                    overdue.push({ label, ts, overdueMs, text });
+                const sVal = sCol ? row[sCol] : '';
+                const slotMins = parseSlotStartMinutes(sVal);
+                const h = slotMins !== null ? Math.floor(slotMins / 60) : 0;
+                const m = slotMins !== null ? slotMins % 60 : 0;
+                const ts = new Date(parts.year, parts.month - 1, parts.day, h, m, 0).getTime();
+                if (!isNaN(ts)) {
+                    schedules.push({
+                        label,
+                        ts,
+                        text: [String(dVal || '').trim(), String(sVal || '').trim()].filter(Boolean).join(' ')
+                    });
                 }
             };
+            addSched('Xanh', blueDateCol, blueSlotCol);
+            addSched('Đỏ', redDateCol, redSlotCol);
 
-            if (blueDateCol) checkEntry('Hẹn xanh', row[blueDateCol], blueSlotCol ? row[blueSlotCol] : '');
-            if (redDateCol) checkEntry('Hẹn đỏ', row[redDateCol], redSlotCol ? row[redSlotCol] : '');
-            return { upcoming, overdue };
+            if (schedules.length) {
+                const activeMatch = schedules.find(s => {
+                    const elapsedAfter = now - s.ts;
+                    return elapsedAfter >= 0 && elapsedAfter <= IN_APPOINTMENT_MS;
+                });
+                if (activeMatch) {
+                    const elapsedAfter = now - activeMatch.ts;
+                    return {
+                        code: 'active',
+                        label: 'Trong hẹn',
+                        badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+                        detail: `${activeMatch.label}: ${activeMatch.text} • Đã qua ${formatDurationShort(elapsedAfter)} (≤ 2h)`,
+                        priority: 1
+                    };
+                }
+
+                const overdueMatch = schedules
+                    .filter(s => {
+                        const elapsedAfter = now - s.ts;
+                        return !checkedIn && elapsedAfter > IN_APPOINTMENT_MS && elapsedAfter <= 24 * 60 * 60 * 1000;
+                    })
+                    .sort((a, b) => (now - b.ts) - (now - a.ts))[0];
+                if (overdueMatch) {
+                    const elapsedAfter = now - overdueMatch.ts;
+                    return {
+                        code: 'overdue',
+                        label: 'Quá hẹn',
+                        badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200',
+                        detail: `${overdueMatch.label}: ${overdueMatch.text} • Quá ${formatDurationShort(elapsedAfter)}`,
+                        priority: 2
+                    };
+                }
+
+                const upcomingMatch = schedules
+                    .filter(s => {
+                        const until = s.ts - now;
+                        return until > 0 && until <= UPCOMING_WINDOW_MS;
+                    })
+                    .sort((a, b) => a.ts - b.ts)[0];
+                if (upcomingMatch) {
+                    const until = upcomingMatch.ts - now;
+                    return {
+                        code: 'upcoming',
+                        label: 'Sắp tới hẹn',
+                        badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
+                        detail: `${upcomingMatch.label}: ${upcomingMatch.text} • Còn ${formatDurationShort(until)}`,
+                        priority: 3
+                    };
+                }
+            }
+
+            if (createCol && isNetTask(row, taskCol)) {
+                const cTs = parseDateTimeMs(row[createCol]);
+                if (cTs !== null) {
+                    const age = now - cTs;
+                    if (age >= -5 * 60 * 1000 && age <= THREE_HOURS_MS) {
+                        return {
+                            code: 'new',
+                            label: 'Mới tạo',
+                            badgeClass: 'bg-blue-100 text-blue-800 border border-blue-200',
+                            detail: `Tạo ${formatElapsed(cTs)}`,
+                            priority: 4
+                        };
+                    }
+                }
+            }
+
+            return null;
         }
 
-        function formatRemaining(diffMs) {
-            const mins = Math.round(diffMs / 60000);
-            if (mins < 0) return `Đang tới (${Math.abs(mins)}p trước)`;
-            if (mins === 0) return 'Ngay bây giờ';
-            if (mins < 60) return `Còn ${mins} phút`;
-            const h = Math.floor(mins / 60);
-            const m = mins % 60;
-            return m ? `Còn ${h}h ${m}p` : `Còn ${h}h`;
+        function syncStatusBlockSelect() {
+            const select = document.getElementById('status-block-select');
+            const current = select.value;
+            select.innerHTML = `<option value="">Tất cả Block</option>` + blockOptionsList.map(b =>
+                `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`
+            ).join('');
+            if (blockOptionsList.includes(current)) select.value = current;
         }
 
-        function formatOverdue(overdueMs) {
-            const mins = Math.max(1, Math.round(overdueMs / 60000));
-            const h = Math.floor(mins / 60);
-            const m = mins % 60;
-            if (h > 0) return `Quá ${h}h ${m}p`;
-            return `Quá ${mins} phút`;
-        }
-
-        function renderScheduleSections() {
-            const contractCol = findColumnByCandidates(['Contract', 'Số HĐ', 'Hợp đồng']);
-            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
-            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
-            const checkinCol = findColumnByCandidates([
-                'CheckIn', 'Check in', 'Checkin', 'TG Checkin', 'Giờ Checkin',
-                'CheckInTime', 'TrangThaiCheckIn', 'Trạng thái checkin'
-            ]);
-
-            const upcomingItems = [];
-            const overdueItems = [];
-
-            rawData.forEach(row => {
-                const { upcoming, overdue } = extractScheduleEntries(row);
-                upcoming.forEach(u => upcomingItems.push({ row, ...u }));
-                overdue.forEach(o => overdueItems.push({ row, ...o }));
+        function setStatusFilter(status) {
+            activeStatusFilter = status;
+            document.querySelectorAll('.status-pill').forEach(btn => {
+                const isActive = btn.dataset.status === status;
+                btn.className = isActive
+                    ? 'status-pill px-2.5 py-1 rounded-md font-medium bg-slate-900 text-white'
+                    : 'status-pill px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100';
             });
-
-            upcomingItems.sort((a, b) => a.ts - b.ts);
-            overdueItems.sort((a, b) => b.overdueMs - a.overdueMs);
-
-            document.getElementById('upcoming-1h-count').textContent = upcomingItems.length;
-            document.getElementById('overdue-checkin-count').textContent = overdueItems.length;
-
-            document.getElementById('upcoming-1h-meta').textContent = `Cửa sổ 0–90 phút tới • ${upcomingItems.length} lịch hẹn`;
-            document.getElementById('overdue-checkin-meta').textContent = checkinCol
-                ? `Cột checkin: ${checkinCol} • ${overdueItems.length} lịch quá 1.5h`
-                : `Chưa có cột checkin riêng (đang tính theo mốc lịch hẹn) • ${overdueItems.length} lịch quá 1.5h`;
-
-            const upcomingBody = document.getElementById('upcoming-1h-body');
-            if (!upcomingItems.length) {
-                upcomingBody.innerHTML = `<tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">Không có hợp đồng sắp tới lịch hẹn</td></tr>`;
-            } else {
-                upcomingBody.innerHTML = upcomingItems.map(item => {
-                    const contract = contractCol ? (item.row[contractCol] || '—') : '—';
-                    const extra = [empCol ? item.row[empCol] : '', blockCol ? item.row[blockCol] : ''].filter(Boolean).join(' • ');
-                    const badgeCls = item.label.includes('Đỏ') ? 'bg-red-100 text-red-800' : 'bg-sky-100 text-sky-800';
-                    return `
-                        <tr class="hover:bg-amber-50/40 transition">
-                            <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(contract)}</td>
-                            <td class="px-4 py-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${escapeHtml(item.label)}</span></td>
-                            <td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(item.text)}</td>
-                            <td class="px-4 py-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">${escapeHtml(formatRemaining(item.diff))}</span></td>
-                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(extra)}</td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            const overdueBody = document.getElementById('overdue-checkin-body');
-            if (!overdueItems.length) {
-                overdueBody.innerHTML = `<tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">Không có hợp đồng quá 1.5 giờ cần checkin</td></tr>`;
-            } else {
-                overdueBody.innerHTML = overdueItems.map(item => {
-                    const contract = contractCol ? (item.row[contractCol] || '—') : '—';
-                    const extra = [empCol ? item.row[empCol] : '', blockCol ? item.row[blockCol] : ''].filter(Boolean).join(' • ');
-                    const badgeCls = item.label.includes('Đỏ') ? 'bg-red-100 text-red-800' : 'bg-sky-100 text-sky-800';
-                    return `
-                        <tr class="hover:bg-rose-50/40 transition">
-                            <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(contract)}</td>
-                            <td class="px-4 py-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${escapeHtml(item.label)}</span></td>
-                            <td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(item.text)}</td>
-                            <td class="px-4 py-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800">${escapeHtml(formatOverdue(item.overdueMs))}</span></td>
-                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(extra)}</td>
-                        </tr>
-                    `;
-                }).join('');
-            }
+            renderStatusFeed();
+            if (syncStatusToTable) applyFilterAndSort();
         }
 
-        function toggleOnly1hFilter() {
-            only1hFilter = !only1hFilter;
-            const btn = document.getElementById('toggle-1h-filter-btn');
-            if (only1hFilter) {
-                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-600 bg-amber-600 text-white hover:bg-amber-700 transition';
-                btn.textContent = 'Đang lọc ~1h (Bỏ)';
+        function toggleStatusTableFilter() {
+            syncStatusToTable = !syncStatusToTable;
+            const btn = document.getElementById('toggle-status-table-filter-btn');
+            if (syncStatusToTable) {
+                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-blue-600 bg-blue-600 text-white hover:bg-blue-700 transition';
+                btn.textContent = 'Đang lọc bảng dưới';
             } else {
-                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-200 bg-white text-amber-800 hover:bg-amber-50 transition';
-                btn.textContent = 'Lọc bảng dưới (~1h)';
+                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
+                btn.textContent = 'Lọc bảng dưới';
             }
             applyFilterAndSort();
         }
 
-        function toggleOnlyOverdueFilter() {
-            onlyOverdueFilter = !onlyOverdueFilter;
-            const btn = document.getElementById('toggle-overdue-filter-btn');
-            if (onlyOverdueFilter) {
-                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-600 bg-rose-600 text-white hover:bg-rose-700 transition';
-                btn.textContent = 'Đang lọc quá 1.5h (Bỏ)';
-            } else {
-                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200 bg-white text-rose-800 hover:bg-rose-50 transition';
-                btn.textContent = 'Lọc bảng dưới (Quá 1.5h)';
+        function renderStatusFeed() {
+            const contractCol = findColumnByCandidates(['Contract', 'Số HĐ', 'Hợp đồng']);
+            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
+            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
+            const selectedBlock = document.getElementById('status-block-select').value;
+
+            const counts = { new: 0, upcoming: 0, active: 0, overdue: 0 };
+            const items = [];
+
+            rawData.forEach(row => {
+                const status = classifyRowStatus(row);
+                if (!status) return;
+                counts[status.code] = (counts[status.code] || 0) + 1;
+
+                const rowBlock = blockCol ? String(row[blockCol] || '').trim() : '';
+                if (selectedBlock && rowBlock !== selectedBlock) return;
+                if (activeStatusFilter !== 'all' && status.code !== activeStatusFilter) return;
+
+                items.push({ row, status });
+            });
+
+            items.sort((a, b) => a.status.priority - b.status.priority);
+
+            document.getElementById('kpi-new').textContent = counts.new;
+            document.getElementById('kpi-upcoming').textContent = counts.upcoming;
+            document.getElementById('kpi-active').textContent = counts.active;
+            document.getElementById('kpi-overdue').textContent = counts.overdue;
+
+            document.getElementById('status-feed-meta').textContent =
+                `Hiển thị ${items.length} hợp đồng • Trong hẹn: 0–2h sau lịch hẹn xanh/đỏ` + (selectedBlock ? ` • Block: ${selectedBlock}` : '');
+
+            const tbody = document.getElementById('status-feed-body');
+            if (!items.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Không có hợp đồng phù hợp trạng thái</td></tr>`;
+                return;
             }
+
+            tbody.innerHTML = items.map(({ row, status }) => {
+                const contract = contractCol ? (row[contractCol] || '—') : '—';
+                const task = taskCol ? (row[taskCol] || '—') : '—';
+                const owner = [empCol ? row[empCol] : '', blockCol ? row[blockCol] : ''].filter(Boolean).join(' • ') || '—';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(contract)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(task)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(owner)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(status.detail)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-right">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${status.badgeClass}">
+                                ${escapeHtml(status.label)}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function buildMultiFilterOptions() {
+            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
+            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
+            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
+
+            blockOptionsList = blockCol
+                ? [...new Set(rawData.map(r => String(r[blockCol] || '').trim()).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
+                : [];
+            empOptionsList = empCol
+                ? [...new Set(rawData.map(r => String(r[empCol] || '').trim()).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
+                : [];
+            taskOptionsList = taskCol
+                ? [...new Set(rawData.map(r => String(r[taskCol] || '').trim()).filter(Boolean))]
+                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
+                : [];
+
+            selectedBlocks = new Set([...selectedBlocks].filter(v => blockOptionsList.includes(v)));
+            selectedEmps = new Set([...selectedEmps].filter(v => empOptionsList.includes(v)));
+            selectedTasks = new Set([...selectedTasks].filter(v => taskOptionsList.includes(v)));
+
+            syncStatusBlockSelect();
+            renderMultiOptions('block');
+            renderMultiOptions('emp');
+            renderMultiOptions('task');
+            updateMultiTriggerTexts();
+        }
+
+        function toggleMultiDropdown(kind) {
+            ['block', 'emp', 'task'].forEach(k => {
+                if (k !== kind) document.getElementById(`${k}-dropdown`)?.classList.add('hidden');
+            });
+            document.getElementById(`${kind}-dropdown`)?.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            ['block', 'emp', 'task'].forEach(k => {
+                if (!document.getElementById(`multi-${k}-wrapper`)?.contains(e.target)) {
+                    document.getElementById(`${k}-dropdown`)?.classList.add('hidden');
+                }
+            });
+        });
+
+        function getMultiState(kind) {
+            if (kind === 'block') return { list: blockOptionsList, selected: selectedBlocks };
+            if (kind === 'emp') return { list: empOptionsList, selected: selectedEmps };
+            return { list: taskOptionsList, selected: selectedTasks };
+        }
+
+        function renderMultiOptions(kind) {
+            const { list, selected } = getMultiState(kind);
+            const search = (document.getElementById(`${kind}-option-search`).value || '').trim().toLowerCase();
+            const container = document.getElementById(`${kind}-options`);
+            const items = list.filter(v => !search || v.toLowerCase().includes(search));
+            if (!items.length) {
+                container.innerHTML = `<div class="px-2 py-2 text-slate-400 text-center">Không có lựa chọn</div>`;
+                return;
+            }
+            container.innerHTML = items.map(val => `
+                <label class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" ${selected.has(val) ? 'checked' : ''}
+                           onchange="toggleMultiValue('${kind}', '${escapeJs(val)}', this.checked)"
+                           class="rounded border-slate-300">
+                    <span class="truncate text-slate-700" title="${escapeHtml(val)}">${escapeHtml(val)}</span>
+                </label>
+            `).join('');
+        }
+
+        function toggleMultiValue(kind, val, checked) {
+            const { selected } = getMultiState(kind);
+            if (checked) selected.add(val);
+            else selected.delete(val);
+            updateMultiTriggerTexts();
+            applyFilterAndSort();
+        }
+
+        function selectAllMulti(kind) {
+            const { list, selected } = getMultiState(kind);
+            const search = (document.getElementById(`${kind}-option-search`).value || '').trim().toLowerCase();
+            list.filter(v => !search || v.toLowerCase().includes(search)).forEach(v => selected.add(v));
+            renderMultiOptions(kind);
+            updateMultiTriggerTexts();
+            applyFilterAndSort();
+        }
+
+        function clearMulti(kind) {
+            const { selected } = getMultiState(kind);
+            selected.clear();
+            renderMultiOptions(kind);
+            updateMultiTriggerTexts();
+            applyFilterAndSort();
+        }
+
+        function updateMultiTriggerTexts() {
+            const setText = (id, set, label) => {
+                const el = document.getElementById(id);
+                el.textContent = set.size ? `Đã chọn ${set.size} ${label}` : `Tất cả ${label}`;
+                el.className = set.size ? 'truncate text-blue-700 font-medium' : 'truncate text-slate-600';
+            };
+            setText('block-trigger-text', selectedBlocks, 'Block');
+            setText('emp-trigger-text', selectedEmps, 'nhân sự');
+            setText('task-trigger-text', selectedTasks, 'tác vụ');
+        }
+
+        function renderSelectedChips() {
+            const container = document.getElementById('selected-chips');
+            const chips = [];
+            selectedBlocks.forEach(val => chips.push(`<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200"><span>Block: ${escapeHtml(val)}</span><button type="button" onclick="toggleMultiValue('block', '${escapeJs(val)}', false); renderMultiOptions('block');" class="font-bold">×</button></span>`));
+            selectedEmps.forEach(val => chips.push(`<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-indigo-50 text-indigo-700 border border-indigo-200"><span>NV: ${escapeHtml(val)}</span><button type="button" onclick="toggleMultiValue('emp', '${escapeJs(val)}', false); renderMultiOptions('emp');" class="font-bold">×</button></span>`));
+            selectedTasks.forEach(val => chips.push(`<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-emerald-50 text-emerald-700 border border-emerald-200"><span>Tác vụ: ${escapeHtml(val)}</span><button type="button" onclick="toggleMultiValue('task', '${escapeJs(val)}', false); renderMultiOptions('task');" class="font-bold">×</button></span>`));
+            container.innerHTML = chips.join('');
+        }
+
+        function clearAllFilters() {
+            selectedBlocks.clear();
+            selectedEmps.clear();
+            selectedTasks.clear();
+            syncStatusToTable = false;
+            document.getElementById('status-block-select').value = '';
+            document.getElementById('toggle-status-table-filter-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
+            document.getElementById('toggle-status-table-filter-btn').textContent = 'Lọc bảng dưới';
+            setStatusFilter('all');
+            ['block', 'emp', 'task'].forEach(k => { document.getElementById(`${k}-option-search`).value = ''; renderMultiOptions(k); });
+            document.getElementById('create-date-from').value = '';
+            document.getElementById('create-date-to').value = '';
+            document.getElementById('schedule-date-from').value = '';
+            document.getElementById('schedule-date-to').value = '';
+            document.getElementById('create-include-empty').checked = true;
+            document.getElementById('schedule-include-empty').checked = true;
+            updateMultiTriggerTexts();
             applyFilterAndSort();
         }
 
@@ -674,289 +1339,9 @@
         function matchScheduleRange(row, schedCols, fromMs, toMs, includeEmpty) {
             if (fromMs === null && toMs === null) return true;
             if (!schedCols.length) return true;
-
-            const parsedDates = schedCols
-                .map(col => parseDateToDayStartMs(row[col]))
-                .filter(ms => ms !== null);
-
+            const parsedDates = schedCols.map(col => parseDateToDayStartMs(row[col])).filter(ms => ms !== null);
             if (!parsedDates.length) return includeEmpty;
-            return parsedDates.some(ms => {
-                if (fromMs !== null && ms < fromMs) return false;
-                if (toMs !== null && ms > toMs) return false;
-                return true;
-            });
-        }
-
-        function parseDateTimeMs(val) {
-            if (!val) return null;
-            const s = String(val).trim();
-            if (!s) return null;
-
-            const dmyTime = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-            if (dmyTime) {
-                const p1 = parseInt(dmyTime[1], 10);
-                const p2 = parseInt(dmyTime[2], 10);
-                const year = parseInt(dmyTime[3], 10);
-                const hour = parseInt(dmyTime[4], 10);
-                const min = parseInt(dmyTime[5], 10);
-                const sec = parseInt(dmyTime[6] || '0', 10);
-                let month = p1;
-                let day = p2;
-                if (p1 > 12 && p2 <= 12) {
-                    day = p1;
-                    month = p2;
-                }
-                const dt = new Date(year, month - 1, day, hour, min, sec);
-                return isNaN(dt.getTime()) ? null : dt.getTime();
-            }
-
-            const ymdTime = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?/);
-            if (ymdTime) {
-                const dt = new Date(
-                    parseInt(ymdTime[1], 10),
-                    parseInt(ymdTime[2], 10) - 1,
-                    parseInt(ymdTime[3], 10),
-                    parseInt(ymdTime[4], 10),
-                    parseInt(ymdTime[5], 10),
-                    parseInt(ymdTime[6] || '0', 10)
-                );
-                return isNaN(dt.getTime()) ? null : dt.getTime();
-            }
-
-            const dt = new Date(s);
-            return isNaN(dt.getTime()) ? null : dt.getTime();
-        }
-
-        function isCreatedWithin3Hours(row, createCol) {
-            if (!createCol) return false;
-            const ts = parseDateTimeMs(row[createCol]);
-            if (ts === null) return false;
-            const diff = Date.now() - ts;
-            return diff >= -5 * 60 * 1000 && diff <= THREE_HOURS_MS;
-        }
-
-        function formatElapsed(ts) {
-            const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-            const mins = Math.floor(diffSec / 60);
-            const hrs = Math.floor(mins / 60);
-            const remMins = mins % 60;
-            if (hrs > 0) return `${hrs} giờ ${remMins} phút trước`;
-            if (mins > 0) return `${mins} phút trước`;
-            return 'Vừa xong';
-        }
-
-        function renderRecent3hSection() {
-            const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
-            const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
-            const contractCol = findColumnByCandidates(['Contract', 'Số HĐ', 'Hợp đồng']);
-            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'BlockName', 'District']);
-
-            const tbody = document.getElementById('recent-3h-body');
-            const meta = document.getElementById('recent-3h-meta');
-
-            if (!createCol) {
-                document.getElementById('recent-3h-count').textContent = '0';
-                meta.textContent = 'Không tìm thấy cột thời gian tạo trong tab SumData.';
-                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">Không có cột thời gian tạo</td></tr>`;
-                return;
-            }
-
-            const recentRows = rawData
-                .map(row => ({ row, ts: parseDateTimeMs(row[createCol]) }))
-                .filter(item => item.ts !== null && isCreatedWithin3Hours(item.row, createCol) && isNetTask(item.row, taskCol))
-                .sort((a, b) => b.ts - a.ts);
-
-            document.getElementById('recent-3h-count').textContent = recentRows.length;
-            meta.textContent = `Tác vụ: NET (${taskCol || 'không rõ cột'}) • Tìm thấy ${recentRows.length} hợp đồng`;
-
-            if (!recentRows.length) {
-                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">Không có hợp đồng NET nào được tạo trong 3 giờ gần nhất</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = recentRows.map(({ row, ts }) => {
-                const contract = contractCol ? (row[contractCol] || '—') : '—';
-                const schedule = formatSchedule(row);
-                const extra = empCol ? (row[empCol] || '') : '';
-                return `
-                    <tr class="hover:bg-blue-50/40 transition">
-                        <td class="px-4 py-2.5 font-semibold text-blue-700 whitespace-nowrap">${escapeHtml(contract)}</td>
-                        <td class="px-4 py-2.5 whitespace-nowrap">${escapeHtml(schedule)}</td>
-                        <td class="px-4 py-2.5 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">${escapeHtml(formatElapsed(ts))}</span>
-                        </td>
-                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">${escapeHtml(extra)}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function toggleOnly3hFilter() {
-            only3hFilter = !only3hFilter;
-            const btn = document.getElementById('toggle-3h-filter-btn');
-            if (only3hFilter) {
-                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-600 bg-blue-600 text-white hover:bg-blue-700 transition';
-                btn.textContent = 'Đang lọc 3 giờ NET (Bấm để bỏ)';
-            } else {
-                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
-                btn.textContent = 'Chỉ lọc bảng dưới theo 3 giờ (NET)';
-            }
-            applyFilterAndSort();
-        }
-
-        function buildMultiFilterOptions() {
-            const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
-            const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
-
-            blockOptionsList = blockCol
-                ? [...new Set(rawData.map(r => String(r[blockCol] || '').trim()).filter(Boolean))]
-                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
-                : [];
-
-            empOptionsList = empCol
-                ? [...new Set(rawData.map(r => String(r[empCol] || '').trim()).filter(Boolean))]
-                    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' }))
-                : [];
-
-            selectedBlocks = new Set([...selectedBlocks].filter(v => blockOptionsList.includes(v)));
-            selectedEmps = new Set([...selectedEmps].filter(v => empOptionsList.includes(v)));
-
-            renderMultiOptions('block');
-            renderMultiOptions('emp');
-            updateMultiTriggerTexts();
-        }
-
-        function toggleMultiDropdown(kind) {
-            const other = kind === 'block' ? 'emp' : 'block';
-            document.getElementById(`${other}-dropdown`).classList.add('hidden');
-            document.getElementById(`${kind}-dropdown`).classList.toggle('hidden');
-        }
-
-        document.addEventListener('click', (e) => {
-            if (!document.getElementById('multi-block-wrapper')?.contains(e.target)) {
-                document.getElementById('block-dropdown')?.classList.add('hidden');
-            }
-            if (!document.getElementById('multi-emp-wrapper')?.contains(e.target)) {
-                document.getElementById('emp-dropdown')?.classList.add('hidden');
-            }
-        });
-
-        function renderMultiOptions(kind) {
-            const list = kind === 'block' ? blockOptionsList : empOptionsList;
-            const selected = kind === 'block' ? selectedBlocks : selectedEmps;
-            const search = (document.getElementById(`${kind}-option-search`).value || '').trim().toLowerCase();
-            const container = document.getElementById(`${kind}-options`);
-
-            const items = list.filter(v => !search || v.toLowerCase().includes(search));
-            if (!items.length) {
-                container.innerHTML = `<div class="px-2 py-2 text-slate-400 text-center">Không có lựa chọn</div>`;
-                return;
-            }
-
-            container.innerHTML = items.map(val => `
-                <label class="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer">
-                    <input type="checkbox" ${selected.has(val) ? 'checked' : ''}
-                           onchange="toggleMultiValue('${kind}', '${escapeJs(val)}', this.checked)"
-                           class="rounded border-slate-300">
-                    <span class="truncate text-slate-700" title="${escapeHtml(val)}">${escapeHtml(val)}</span>
-                </label>
-            `).join('');
-        }
-
-        function toggleMultiValue(kind, val, checked) {
-            const set = kind === 'block' ? selectedBlocks : selectedEmps;
-            if (checked) set.add(val);
-            else set.delete(val);
-            updateMultiTriggerTexts();
-            applyFilterAndSort();
-        }
-
-        function selectAllMulti(kind) {
-            const list = kind === 'block' ? blockOptionsList : empOptionsList;
-            const search = (document.getElementById(`${kind}-option-search`).value || '').trim().toLowerCase();
-            const set = kind === 'block' ? selectedBlocks : selectedEmps;
-            list.filter(v => !search || v.toLowerCase().includes(search)).forEach(v => set.add(v));
-            renderMultiOptions(kind);
-            updateMultiTriggerTexts();
-            applyFilterAndSort();
-        }
-
-        function clearMulti(kind) {
-            if (kind === 'block') selectedBlocks.clear();
-            else selectedEmps.clear();
-            renderMultiOptions(kind);
-            updateMultiTriggerTexts();
-            applyFilterAndSort();
-        }
-
-        function updateMultiTriggerTexts() {
-            const blockText = document.getElementById('block-trigger-text');
-            const empText = document.getElementById('emp-trigger-text');
-
-            blockText.textContent = selectedBlocks.size
-                ? `Đã chọn ${selectedBlocks.size} Block`
-                : 'Tất cả Block';
-            blockText.className = selectedBlocks.size
-                ? 'truncate text-blue-700 font-medium'
-                : 'truncate text-slate-600';
-
-            empText.textContent = selectedEmps.size
-                ? `Đã chọn ${selectedEmps.size} nhân sự`
-                : 'Tất cả nhân sự';
-            empText.className = selectedEmps.size
-                ? 'truncate text-blue-700 font-medium'
-                : 'truncate text-slate-600';
-        }
-
-        function renderSelectedChips() {
-            const container = document.getElementById('selected-chips');
-            const chips = [];
-
-            selectedBlocks.forEach(val => {
-                chips.push(`
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200">
-                        <span>Block: ${escapeHtml(val)}</span>
-                        <button type="button" onclick="toggleMultiValue('block', '${escapeJs(val)}', false); renderMultiOptions('block');" class="font-bold hover:text-blue-900">×</button>
-                    </span>
-                `);
-            });
-
-            selectedEmps.forEach(val => {
-                chips.push(`
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        <span>NV: ${escapeHtml(val)}</span>
-                        <button type="button" onclick="toggleMultiValue('emp', '${escapeJs(val)}', false); renderMultiOptions('emp');" class="font-bold hover:text-indigo-900">×</button>
-                    </span>
-                `);
-            });
-
-            container.innerHTML = chips.join('');
-        }
-
-        function clearAllFilters() {
-            selectedBlocks.clear();
-            selectedEmps.clear();
-            only3hFilter = false;
-            only1hFilter = false;
-            onlyOverdueFilter = false;
-            document.getElementById('toggle-3h-filter-btn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 transition';
-            document.getElementById('toggle-3h-filter-btn').textContent = 'Chỉ lọc bảng dưới theo 3 giờ (NET)';
-            document.getElementById('toggle-1h-filter-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-200 bg-white text-amber-800 hover:bg-amber-50 transition';
-            document.getElementById('toggle-1h-filter-btn').textContent = 'Lọc bảng dưới (~1h)';
-            document.getElementById('toggle-overdue-filter-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200 bg-white text-rose-800 hover:bg-rose-50 transition';
-            document.getElementById('toggle-overdue-filter-btn').textContent = 'Lọc bảng dưới (Quá 1.5h)';
-            document.getElementById('block-option-search').value = '';
-            document.getElementById('emp-option-search').value = '';
-            document.getElementById('create-date-from').value = '';
-            document.getElementById('create-date-to').value = '';
-            document.getElementById('schedule-date-from').value = '';
-            document.getElementById('schedule-date-to').value = '';
-            document.getElementById('create-include-empty').checked = true;
-            document.getElementById('schedule-include-empty').checked = true;
-            renderMultiOptions('block');
-            renderMultiOptions('emp');
-            updateMultiTriggerTexts();
-            applyFilterAndSort();
+            return parsedDates.some(ms => (fromMs === null || ms >= fromMs) && (toMs === null || ms <= toMs));
         }
 
         function showHint(msg) {
@@ -974,20 +1359,12 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     const savedOrder = Array.isArray(parsed.order) ? parsed.order.filter(h => currentHeaders.includes(h)) : [];
-                    const missing = currentHeaders.filter(h => !savedOrder.includes(h));
-                    columnOrder = [...savedOrder, ...missing];
-
-                    if (Array.isArray(parsed.hidden)) {
-                        hiddenCols = new Set(parsed.hidden.filter(h => currentHeaders.includes(h)));
-                    } else {
-                        hiddenCols = defaultHidden;
-                    }
-
+                    columnOrder = [...savedOrder, ...currentHeaders.filter(h => !savedOrder.includes(h))];
+                    hiddenCols = Array.isArray(parsed.hidden) ? new Set(parsed.hidden.filter(h => currentHeaders.includes(h))) : defaultHidden;
                     columnWidths = (parsed.widths && typeof parsed.widths === 'object') ? parsed.widths : {};
                     return;
                 }
             } catch {}
-
             columnOrder = [...currentHeaders];
             hiddenCols = defaultHidden;
             columnWidths = {};
@@ -995,82 +1372,33 @@
 
         function saveLayout(msg = 'Đã lưu cấu hình cột') {
             try {
-                localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify({
-                    order: columnOrder,
-                    hidden: [...hiddenCols],
-                    widths: columnWidths
-                }));
+                localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify({ order: columnOrder, hidden: [...hiddenCols], widths: columnWidths }));
                 showHint(msg);
             } catch {}
         }
 
-        function getVisibleHeaders() {
-            return columnOrder.filter(h => !hiddenCols.has(h));
-        }
-
-        function getColWidth(col) {
-            const w = Number(columnWidths[col]);
-            return Number.isFinite(w) && w >= MIN_COL_WIDTH ? w : DEFAULT_COL_WIDTH;
-        }
-
-        function toggleColumnManager() {
-            document.getElementById('column-manager').classList.toggle('hidden');
-        }
+        function getVisibleHeaders() { return columnOrder.filter(h => !hiddenCols.has(h)); }
+        function getColWidth(col) { const w = Number(columnWidths[col]); return Number.isFinite(w) && w >= MIN_COL_WIDTH ? w : DEFAULT_COL_WIDTH; }
+        function toggleColumnManager() { document.getElementById('column-manager').classList.toggle('hidden'); }
 
         function renderColumnManager() {
             const visible = getVisibleHeaders();
             document.getElementById('visible-col-count').textContent = visible.length;
             document.getElementById('total-col-count').textContent = columnOrder.length;
-
-            const container = document.getElementById('column-manager-list');
-            container.innerHTML = columnOrder.map(col => {
+            document.getElementById('column-manager-list').innerHTML = columnOrder.map(col => {
                 const isShown = !hiddenCols.has(col);
-                return `
-                    <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer hover:bg-slate-50">
-                        <input type="checkbox" ${isShown ? 'checked' : ''} onchange="toggleColumn('${escapeJs(col)}', this.checked)" class="rounded border-slate-300">
-                        <span class="${isShown ? 'text-slate-700 font-medium' : 'text-slate-400 line-through'} truncate">${escapeHtml(col)}</span>
-                    </label>
-                `;
+                return `<label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer hover:bg-slate-50"><input type="checkbox" ${isShown ? 'checked' : ''} onchange="toggleColumn('${escapeJs(col)}', this.checked)" class="rounded border-slate-300"><span class="${isShown ? 'text-slate-700 font-medium' : 'text-slate-400 line-through'} truncate">${escapeHtml(col)}</span></label>`;
             }).join('');
         }
 
         function toggleColumn(col, isShown) {
-            if (isShown) hiddenCols.delete(col);
-            else hiddenCols.add(col);
+            if (isShown) hiddenCols.delete(col); else hiddenCols.add(col);
             if (sortKey === col && !isShown) sortKey = '';
-            saveLayout();
-            renderColumnManager();
-            renderHeader();
-            renderBody();
+            saveLayout(); renderColumnManager(); renderHeader(); renderBody();
         }
-
-        function showAllColumns() {
-            hiddenCols.clear();
-            saveLayout();
-            renderColumnManager();
-            renderHeader();
-            renderBody();
-        }
-
-        function applyDefaultHiddenColumns() {
-            hiddenCols = new Set(columnOrder.filter(isDefaultHidden));
-            if (sortKey && hiddenCols.has(sortKey)) sortKey = '';
-            saveLayout();
-            renderColumnManager();
-            renderHeader();
-            renderBody();
-        }
-
-        function resetColumnLayout() {
-            columnOrder = [...headers];
-            hiddenCols = new Set(headers.filter(isDefaultHidden));
-            columnWidths = {};
-            if (sortKey && hiddenCols.has(sortKey)) sortKey = '';
-            saveLayout('Đã đặt lại thứ tự & kích thước cột');
-            renderColumnManager();
-            renderHeader();
-            renderBody();
-        }
+        function showAllColumns() { hiddenCols.clear(); saveLayout(); renderColumnManager(); renderHeader(); renderBody(); }
+        function applyDefaultHiddenColumns() { hiddenCols = new Set(columnOrder.filter(isDefaultHidden)); if (sortKey && hiddenCols.has(sortKey)) sortKey = ''; saveLayout(); renderColumnManager(); renderHeader(); renderBody(); }
+        function resetColumnLayout() { columnOrder = [...headers]; hiddenCols = new Set(headers.filter(isDefaultHidden)); columnWidths = {}; if (sortKey && hiddenCols.has(sortKey)) sortKey = ''; saveLayout('Đã đặt lại thứ tự & kích thước cột'); renderColumnManager(); renderHeader(); renderBody(); }
 
         function moveColumn(col, delta) {
             const visible = getVisibleHeaders();
@@ -1078,17 +1406,11 @@
             const target = idx + delta;
             if (idx < 0 || target < 0 || target >= visible.length) return;
             const neighbor = visible[target];
-
             const next = [...columnOrder];
-            const fromPos = next.indexOf(col);
-            next.splice(fromPos, 1);
-            const toPos = next.indexOf(neighbor);
-            next.splice(delta > 0 ? toPos + 1 : toPos, 0, col);
+            next.splice(next.indexOf(col), 1);
+            next.splice(delta > 0 ? next.indexOf(neighbor) + 1 : next.indexOf(neighbor), 0, col);
             columnOrder = next;
-            saveLayout('Đã di chuyển cột');
-            renderColumnManager();
-            renderHeader();
-            renderBody();
+            saveLayout('Đã di chuyển cột'); renderColumnManager(); renderHeader(); renderBody();
         }
 
         function fetchSheetData() {
@@ -1103,23 +1425,17 @@
                 complete: function(results) {
                     rawData = results.data || [];
                     headers = (results.meta.fields || []).filter(Boolean);
-
                     if (!rawData.length || !headers.length) {
                         statusBadge.textContent = 'Không có dữ liệu hoặc chưa mở quyền xem';
                         statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800';
                         return;
                     }
-
                     loadLayoutForHeaders(headers);
-                    document.getElementById('total-cols').textContent = headers.length;
                     document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('vi-VN');
-
                     buildMultiFilterOptions();
                     renderColumnManager();
-                    renderRecent3hSection();
-                    renderScheduleSections();
-                    applyFilterAndSort();
-
+                    renderStatusFeed();
+                    applyFilterAndSort(true);
                     statusBadge.textContent = 'Đã kết nối thành công';
                     statusBadge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
                 },
@@ -1141,37 +1457,33 @@
 
         function toggleSort(col) {
             if (resizeState) return;
-            if (sortKey === col) {
-                sortAsc = !sortAsc;
-            } else {
-                sortKey = col;
-                sortAsc = true;
-            }
+            if (sortKey === col) sortAsc = !sortAsc;
+            else { sortKey = col; sortAsc = true; }
             applyFilterAndSort();
         }
 
-        function applyFilterAndSort() {
+        function applyFilterAndSort(fitMap = false) {
             const blockCol = findColumnByCandidates(['BlockName', 'Block', 'Block nhân sự']);
             const empCol = findColumnByCandidates(['AccountEmp', 'Nhân sự', 'EmpCode']);
-            const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
             const taskCol = findColumnByCandidates(['TaskType', 'Tác vụ', 'ExchangeTypeDesc', 'Loại triển khai']);
+            const createCol = findColumnByCandidates(['CreateDate', 'Thời gian tạo', 'TG tạo PTC', 'Ngày tạo']);
             const schedCols = getScheduleColumns();
 
             const createFromMs = inputDateToDayStartMs(document.getElementById('create-date-from').value);
             const createToMs = inputDateToDayStartMs(document.getElementById('create-date-to').value);
             const createEmpty = document.getElementById('create-include-empty').checked;
-
             const schedFromMs = inputDateToDayStartMs(document.getElementById('schedule-date-from').value);
             const schedToMs = inputDateToDayStartMs(document.getElementById('schedule-date-to').value);
             const schedEmpty = document.getElementById('schedule-include-empty').checked;
 
             filteredData = rawData.filter(row => {
-                if (only3hFilter && !(isCreatedWithin3Hours(row, createCol) && isNetTask(row, taskCol))) return false;
-                const entries = (only1hFilter || onlyOverdueFilter) ? extractScheduleEntries(row) : null;
-                if (only1hFilter && !entries.upcoming.length) return false;
-                if (onlyOverdueFilter && !entries.overdue.length) return false;
+                if (syncStatusToTable && activeStatusFilter !== 'all') {
+                    const st = classifyRowStatus(row);
+                    if (!st || st.code !== activeStatusFilter) return false;
+                }
                 if (selectedBlocks.size && blockCol && !selectedBlocks.has(String(row[blockCol] || '').trim())) return false;
                 if (selectedEmps.size && empCol && !selectedEmps.has(String(row[empCol] || '').trim())) return false;
+                if (selectedTasks.size && taskCol && !selectedTasks.has(String(row[taskCol] || '').trim())) return false;
                 if (createCol && !matchSingleDateRange(row[createCol], createFromMs, createToMs, createEmpty)) return false;
                 if (!matchScheduleRange(row, schedCols, schedFromMs, schedToMs, schedEmpty)) return false;
                 return true;
@@ -1179,14 +1491,9 @@
 
             if (sortKey && !hiddenCols.has(sortKey)) {
                 filteredData.sort((a, b) => {
-                    const na = parseNumber(a[sortKey]);
-                    const nb = parseNumber(b[sortKey]);
-                    if (na !== null && nb !== null) {
-                        return sortAsc ? na - nb : nb - na;
-                    }
-                    const sa = String(a[sortKey] || '');
-                    const sb = String(b[sortKey] || '');
-                    const cmp = sa.localeCompare(sb, 'vi', { numeric: true, sensitivity: 'base' });
+                    const na = parseNumber(a[sortKey]), nb = parseNumber(b[sortKey]);
+                    if (na !== null && nb !== null) return sortAsc ? na - nb : nb - na;
+                    const cmp = String(a[sortKey] || '').localeCompare(String(b[sortKey] || ''), 'vi', { numeric: true, sensitivity: 'base' });
                     return sortAsc ? cmp : -cmp;
                 });
             }
@@ -1194,194 +1501,86 @@
             const activeParts = [];
             if (selectedBlocks.size) activeParts.push(`${selectedBlocks.size} Block`);
             if (selectedEmps.size) activeParts.push(`${selectedEmps.size} nhân sự`);
+            if (selectedTasks.size) activeParts.push(`${selectedTasks.size} tác vụ`);
             if (createFromMs !== null || createToMs !== null) activeParts.push('lọc ngày tạo');
             if (schedFromMs !== null || schedToMs !== null) activeParts.push('lọc lịch hẹn');
-            if (only3hFilter) activeParts.push('3h NET');
-            if (only1hFilter) activeParts.push('sắp tới lịch ~1h');
-            if (onlyOverdueFilter) activeParts.push('quá 1.5h checkin');
-            document.getElementById('filter-summary').textContent = activeParts.length
-                ? `Đang lọc: ${activeParts.join(' • ')}`
-                : 'Đang hiển thị tất cả dữ liệu';
+            if (syncStatusToTable && activeStatusFilter !== 'all') activeParts.push(`trạng thái: ${activeStatusFilter}`);
+            document.getElementById('filter-summary').textContent = activeParts.length ? `Đang lọc: ${activeParts.join(' • ')}` : 'Đang hiển thị tất cả dữ liệu';
 
             renderSelectedChips();
             document.getElementById('total-rows').textContent = filteredData.length;
             renderHeader();
             renderBody();
+            renderContractMap(fitMap);
         }
 
         function renderHeader() {
             const visibleHeaders = getVisibleHeaders();
             const table = document.getElementById('data-table');
-            const totalWidth = visibleHeaders.reduce((sum, col) => sum + getColWidth(col), 0);
-            table.style.width = visibleHeaders.length ? `${Math.max(totalWidth, 600)}px` : '100%';
-
-            const thead = document.getElementById('table-head');
-            thead.innerHTML = `<tr>${visibleHeaders.map((col, idx) => {
-                const isSorted = sortKey === col;
-                const arrow = isSorted ? (sortAsc ? ' ▲' : ' ▼') : ' ⇅';
+            table.style.width = visibleHeaders.length ? `${Math.max(visibleHeaders.reduce((s, c) => s + getColWidth(c), 0), 600)}px` : '100%';
+            document.getElementById('table-head').innerHTML = `<tr>${visibleHeaders.map((col, idx) => {
+                const arrow = sortKey === col ? (sortAsc ? ' ▲' : ' ▼') : ' ⇅';
                 const width = getColWidth(col);
-                const canLeft = idx > 0;
-                const canRight = idx < visibleHeaders.length - 1;
                 return `
-                    <th data-col="${escapeHtml(col)}"
-                        style="width:${width}px; min-width:${MIN_COL_WIDTH}px;"
-                        draggable="true"
-                        ondragstart="onColDragStart(event, '${escapeJs(col)}')"
-                        ondragover="onColDragOver(event)"
-                        ondragleave="onColDragLeave(event)"
-                        ondrop="onColDrop(event, '${escapeJs(col)}')"
-                        ondragend="onColDragEnd()"
+                    <th data-col="${escapeHtml(col)}" style="width:${width}px; min-width:${MIN_COL_WIDTH}px;" draggable="true"
+                        ondragstart="onColDragStart(event, '${escapeJs(col)}')" ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)"
+                        ondrop="onColDrop(event, '${escapeJs(col)}')" ondragend="onColDragEnd()"
                         class="col-cell relative px-3.5 py-2.5 font-semibold select-none hover:bg-slate-200 transition">
                         <div class="flex items-center justify-between gap-2 pr-2">
                             <span onclick="toggleSort('${escapeJs(col)}')" class="cursor-pointer truncate flex items-center gap-1" title="${escapeHtml(col)}">
-                                <span class="truncate">${escapeHtml(col)}</span>
-                                <span class="text-slate-400 text-[10px] shrink-0">${arrow}</span>
+                                <span class="truncate">${escapeHtml(col)}</span><span class="text-slate-400 text-[10px] shrink-0">${arrow}</span>
                             </span>
                             <span class="inline-flex items-center gap-0.5 text-[10px] shrink-0">
-                                <button type="button" onclick="event.stopPropagation(); moveColumn('${escapeJs(col)}', -1)" ${canLeft ? '' : 'disabled'}
-                                        title="Chuyển sang trái"
-                                        class="px-1 py-0.5 rounded bg-white/85 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">←</button>
-                                <button type="button" onclick="event.stopPropagation(); moveColumn('${escapeJs(col)}', 1)" ${canRight ? '' : 'disabled'}
-                                        title="Chuyển sang phải"
-                                        class="px-1 py-0.5 rounded bg-white/85 border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:opacity-30">→</button>
+                                <button type="button" onclick="event.stopPropagation(); moveColumn('${escapeJs(col)}', -1)" ${idx > 0 ? '' : 'disabled'} class="px-1 py-0.5 rounded bg-white/85 border border-slate-300 text-slate-600 disabled:opacity-30">←</button>
+                                <button type="button" onclick="event.stopPropagation(); moveColumn('${escapeJs(col)}', 1)" ${idx < visibleHeaders.length - 1 ? '' : 'disabled'} class="px-1 py-0.5 rounded bg-white/85 border border-slate-300 text-slate-600 disabled:opacity-30">→</button>
                             </span>
                         </div>
-                        <div class="col-resize-handle"
-                             draggable="false"
-                             onmousedown="startColResize(event, '${escapeJs(col)}')"
-                             onclick="event.stopPropagation()"
-                             title="Kéo để co giãn độ rộng cột"></div>
+                        <div class="col-resize-handle" draggable="false" onmousedown="startColResize(event, '${escapeJs(col)}')" onclick="event.stopPropagation()"></div>
                     </th>
                 `;
             }).join('')}</tr>`;
         }
 
-        function onColDragStart(e, col) {
-            if (resizeState) {
-                e.preventDefault();
-                return;
-            }
-            draggedCol = col;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', col);
-            e.currentTarget.classList.add('opacity-60');
-        }
-
-        function onColDragOver(e) {
-            if (resizeState) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            e.currentTarget.classList.add('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
-        }
-
-        function onColDragLeave(e) {
-            e.currentTarget.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
-        }
-
+        function onColDragStart(e, col) { if (resizeState) { e.preventDefault(); return; } draggedCol = col; e.dataTransfer.setData('text/plain', col); e.currentTarget.classList.add('opacity-60'); }
+        function onColDragOver(e) { if (resizeState) return; e.preventDefault(); e.currentTarget.classList.add('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60'); }
+        function onColDragLeave(e) { e.currentTarget.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60'); }
         function onColDrop(e, targetCol) {
-            if (resizeState) return;
-            e.preventDefault();
-            e.currentTarget.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
+            if (resizeState) return; e.preventDefault();
             const sourceCol = draggedCol || e.dataTransfer.getData('text/plain');
             if (!sourceCol || sourceCol === targetCol) return;
-
             const next = columnOrder.filter(c => c !== sourceCol);
-            const targetIdx = next.indexOf(targetCol);
-            next.splice(targetIdx, 0, sourceCol);
-            columnOrder = next;
-            saveLayout('Đã di chuyển cột');
-            renderColumnManager();
-            renderHeader();
-            renderBody();
+            next.splice(next.indexOf(targetCol), 0, sourceCol);
+            columnOrder = next; saveLayout('Đã di chuyển cột'); renderColumnManager(); renderHeader(); renderBody();
         }
-
-        function onColDragEnd() {
-            draggedCol = null;
-            document.querySelectorAll('#table-head th').forEach(th => {
-                th.classList.remove('opacity-60', 'ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60');
-            });
-        }
-
-        function startColResize(e, col) {
-            e.preventDefault();
-            e.stopPropagation();
-            const th = e.currentTarget.parentElement;
-            const startWidth = th ? th.getBoundingClientRect().width : getColWidth(col);
-            resizeState = {
-                col,
-                startX: e.clientX,
-                startWidth,
-                handle: e.currentTarget
-            };
-            e.currentTarget.classList.add('resizing');
-            document.body.classList.add('cursor-col-resize', 'select-none');
-        }
-
+        function onColDragEnd() { draggedCol = null; document.querySelectorAll('#table-head th').forEach(th => th.classList.remove('opacity-60', 'ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-100/60')); }
+        function startColResize(e, col) { e.preventDefault(); e.stopPropagation(); const th = e.currentTarget.parentElement; resizeState = { col, startX: e.clientX, startWidth: th ? th.getBoundingClientRect().width : getColWidth(col), handle: e.currentTarget }; e.currentTarget.classList.add('resizing'); document.body.classList.add('cursor-col-resize', 'select-none'); }
         document.addEventListener('mousemove', (e) => {
             if (!resizeState) return;
-            const delta = e.clientX - resizeState.startX;
-            const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(resizeState.startWidth + delta));
+            const nextWidth = Math.max(MIN_COL_WIDTH, Math.round(resizeState.startWidth + (e.clientX - resizeState.startX)));
             columnWidths[resizeState.col] = nextWidth;
-
             const visibleHeaders = getVisibleHeaders();
-            const table = document.getElementById('data-table');
-            const totalWidth = visibleHeaders.reduce((sum, c) => sum + getColWidth(c), 0);
-            table.style.width = `${Math.max(totalWidth, 600)}px`;
-
+            document.getElementById('data-table').style.width = `${Math.max(visibleHeaders.reduce((s, c) => s + getColWidth(c), 0), 600)}px`;
             const colIdx = visibleHeaders.indexOf(resizeState.col);
             if (colIdx >= 0) {
                 const th = document.querySelectorAll('#table-head th')[colIdx];
                 if (th) th.style.width = `${nextWidth}px`;
-                document.querySelectorAll('#table-body tr').forEach(tr => {
-                    const td = tr.children[colIdx];
-                    if (td) td.style.width = `${nextWidth}px`;
-                });
+                document.querySelectorAll('#table-body tr').forEach(tr => { if (tr.children[colIdx]) tr.children[colIdx].style.width = `${nextWidth}px`; });
             }
         });
-
-        document.addEventListener('mouseup', () => {
-            if (!resizeState) return;
-            resizeState.handle?.classList.remove('resizing');
-            document.body.classList.remove('cursor-col-resize', 'select-none');
-            resizeState = null;
-            saveLayout('Đã lưu độ rộng cột');
-        });
+        document.addEventListener('mouseup', () => { if (!resizeState) return; resizeState.handle?.classList.remove('resizing'); document.body.classList.remove('cursor-col-resize', 'select-none'); resizeState = null; saveLayout('Đã lưu độ rộng cột'); });
 
         function renderBody() {
             const visibleHeaders = getVisibleHeaders();
             const tbody = document.getElementById('table-body');
-            if (!visibleHeaders.length) {
-                tbody.innerHTML = `<tr><td class="px-6 py-8 text-center text-slate-400">Tất cả cột đang bị ẩn. Bấm <strong>Cột hiển thị</strong> để bật lại.</td></tr>`;
-                return;
-            }
-            if (!filteredData.length) {
-                tbody.innerHTML = `<tr><td colspan="${visibleHeaders.length}" class="px-6 py-8 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = filteredData.map(row => `
-                <tr class="hover:bg-slate-50 transition">
-                    ${visibleHeaders.map(col => {
-                        const width = getColWidth(col);
-                        const val = row[col] ?? '';
-                        return `<td style="width:${width}px; min-width:${MIN_COL_WIDTH}px;" title="${escapeHtml(val)}" class="col-cell px-3.5 py-2.5">${escapeHtml(val)}</td>`;
-                    }).join('')}
-                </tr>
-            `).join('');
+            if (!visibleHeaders.length) { tbody.innerHTML = `<tr><td class="px-6 py-8 text-center text-slate-400">Tất cả cột đang bị ẩn.</td></tr>`; return; }
+            if (!filteredData.length) { tbody.innerHTML = `<tr><td colspan="${visibleHeaders.length}" class="px-6 py-8 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp</td></tr>`; return; }
+            tbody.innerHTML = filteredData.map(row => `<tr class="hover:bg-slate-50 transition">${visibleHeaders.map(col => `<td style="width:${getColWidth(col)}px; min-width:${MIN_COL_WIDTH}px;" title="${escapeHtml(row[col] ?? '')}" class="col-cell px-3.5 py-2.5">${escapeHtml(row[col] ?? '')}</td>`).join('')}</tr>`).join('');
         }
 
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
+        function escapeHtml(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function escapeJs(str) { return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 
-        function escapeJs(str) {
-            return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        }
-
+        initMap();
         fetchSheetData();
     </script>
 </body>
